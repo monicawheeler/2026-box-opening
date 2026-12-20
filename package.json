@@ -1,0 +1,10 @@
+{
+  "name": "2026-box-opening",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mobile-first card pull logger for the 2026 Christmas Box Opening Extravaganza, backed by Google Sheets via Apps Script.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" }
+}
