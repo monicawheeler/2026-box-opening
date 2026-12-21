@@ -78,7 +78,6 @@
       lines: q('.note-lines'),
     };
     li.dataset.key = row.key;
-    li.classList.toggle('is-hit', row.isHit);
     q('.row-category').textContent = row.category;
     q('.row-badge').hidden = !row.isHit;
     q('.tap-minus').setAttribute('aria-label', 'Remove one ' + row.category);
@@ -193,6 +192,13 @@
 
   // ---- counts: tap → queue → batched send ----
 
+  /** Restart the count's bump animation (CSS skips it under reduced motion). */
+  function bump(el) {
+    el.classList.remove('bump');
+    void el.offsetWidth; // reflow so a quick second tap replays it
+    el.classList.add('bump');
+  }
+
   function handleTap(key, delta) {
     const row = findRow(key);
     if (!row) return;
@@ -202,6 +208,7 @@
     if (after === before) return; // would go below zero
     store.pending[key] = after;
     updateRow(key);
+    bump(app.rowParts.get(key).count);
     updateTotal();
     scheduleSend(app.box, key, SEND_DELAY_MS);
     if (S.shouldAutoOpenNote(row, delta)) openNote(key);
