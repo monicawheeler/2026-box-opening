@@ -4,17 +4,31 @@ Mobile-first web app for logging card pulls during the 2026 Christmas Box Openin
 
 ## Layout
 
-- `src/state.js`: pure tally, sync queue and merge logic (browser + Node)
-- `src/sheet.js`: pure parsing of a set tab (Apps Script + Node)
-- `gas/Code.gs`: Apps Script web app (`doGet`, `getBoxData`, `applyDelta`, `appendNote`)
+- `src/state.js`: pure tally, sync queue and merge logic (browser, Apps Script, Node)
+- `src/sheet.js`: pure parsing of a set tab (Apps Script, Node)
+- `src/api.js`: Promise wrapper around `google.script.run`
+- `src/dom.js`, `src/Index.html`, `src/styles.css`: the front end
+- `src/mock.js`: fake server for local use; left out of the build
+- `gas/Code.gs`, `gas/appsscript.json`: the Apps Script web app
+- `scripts/build.js`: inlines CSS/JS into one `Index.html` and writes `dist/` for clasp
 - `tests/`: `node --test`, no dependencies
 
 ## Sheet contract
 
-Each set tab: header `Category / Set | Type | Pulls / Count | Parallel / Variant | Notes` in B7:F7, data from row 8 until `Total Pulls`. Rows with Type `Hit` open the note drawer on +1. Notes append on a new line; they never overwrite.
+Each set tab: header `Category / Set | Type | Pulls / Count | Parallel / Variant | Notes` in B7:F7, data from row 8 until `Total Pulls`. Tabs without that header are skipped. Rows with Type `Hit` open the note drawer on +1. Notes append on a new line; they never overwrite. Rows are matched by Category name, so inserting or reordering rows is safe.
 
-## Test
+## Commands
 
 ```sh
-npm test
+npm test         # unit tests
+npm run dev      # open src/Index.html with the mock server (add ?fail to test retries)
+npm run push     # test, build dist/, clasp push
+npm run deploy   # push, then update the existing web app deployment
 ```
+
+## First deployment (once)
+
+1. `npm run push`
+2. `clasp open-script`, then Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone with Google account. Authorize when asked.
+3. Copy the Deployment ID: `echo "<id>" > .deployment-id`
+4. After that, `npm run deploy` updates the same URL.

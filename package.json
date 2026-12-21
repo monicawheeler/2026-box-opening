@@ -4,7 +4,13 @@
   "private": true,
   "description": "Mobile-first card pull logger for the 2026 Christmas Box Opening Extravaganza, backed by Google Sheets via Apps Script.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node scripts/build.js",
+    "push": "npm test && npm run build && clasp push -f",
+    "deploy": "npm run push && node scripts/deploy.js",
+    "dev": "open src/Index.html"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

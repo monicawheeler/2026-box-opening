@@ -47,4 +47,4 @@
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(root, { BoxSheet: api });
-})(this);
+})(typeof globalThis !== 'undefined' ? globalThis : this);
