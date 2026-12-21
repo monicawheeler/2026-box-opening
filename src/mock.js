@@ -45,7 +45,7 @@
     getBoxData: (name) => ({
       name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done,
       baseTotal: boxes[name].baseTotal,
-      doneReady: !/[?&]nosetup\b/.test(root.location.search), rows: copy(boxes[name].rows),
+      rows: copy(boxes[name].rows),
     }),
     setCurrentBox: (name) => { currentBox = name; return { name }; },
     getDisplayData: (pinned) => server.getBoxData([pinned, currentBox].find((n) => n && boxes[n]) || Object.keys(boxes)[0]),

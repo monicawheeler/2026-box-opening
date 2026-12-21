@@ -51,7 +51,6 @@ function getBoxData(sheetName) {
     status: summary.status,
     done: summary.done,
     baseTotal: summary.baseTotal,
-    doneReady: BoxSheet.usesDoneCheckbox(sheet.getRange(BoxSheet.STATUS_CELL).getFormula()),
     rows: readRows_(sheet),
   };
 }
@@ -68,40 +67,11 @@ function getAllBoxData() {
 function setBoxDone(sheetName, done) {
   return withLock_(() => {
     const sheet = sheet_(sheetName);
-    if (!BoxSheet.usesDoneCheckbox(sheet.getRange(BoxSheet.STATUS_CELL).getFormula())) {
-      throw new Error('This tab has no Done checkbox yet. Run setupDoneCheckbox in Apps Script.');
-    }
     sheet.getRange(BoxSheet.DONE_CELL).setValue(Boolean(done));
     SpreadsheetApp.flush(); // recalculate F5 before reading it back
     const summary = summary_(sheet);
     return { done: summary.done, status: summary.status };
   });
-}
-
-/**
- * One-time setup: run from the Apps Script editor (choose it, click Run).
- * On every set tab: "Done" label in G4, checkbox in G5 (formatted like F4:F5),
- * and the Box Status formula in F5 pointed at the checkbox. Safe to re-run.
- */
-function setupDoneCheckbox() {
-  const updated = [];
-  SpreadsheetApp.getActiveSpreadsheet().getSheets().forEach((sheet) => {
-    if (!summary_(sheet).isSetTab) return;
-    const status = sheet.getRange(BoxSheet.STATUS_CELL);
-    if (BoxSheet.usesDoneCheckbox(status.getFormula())) return;
-
-    const label = sheet.getRange(BoxSheet.DONE_LABEL_CELL);
-    const box = sheet.getRange(BoxSheet.DONE_CELL);
-    const copyFormat = (from, to) => from.copyTo(to, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
-    copyFormat(status.offset(-1, 0), label);
-    copyFormat(status, box);
-    label.setValue('Done');
-    box.insertCheckboxes();
-    status.setFormula(BoxSheet.STATUS_FORMULA);
-    updated.push(sheet.getName());
-  });
-  Logger.log(updated.length ? 'Added Done checkbox to: ' + updated.join(', ') : 'All set tabs already have a Done checkbox.');
-  return updated;
 }
 
 /** Add delta to a row's count; never below zero. Returns the new count. */

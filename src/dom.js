@@ -27,9 +27,7 @@
     template: $('row-template'),
     statusBadge: $('box-status-badge'),
     doneSection: $('box-done'),
-    doneToggle: document.querySelector('.done-toggle'),
     doneInput: $('box-done-input'),
-    doneHint: $('box-done-hint'),
     exportButton: $('export-button'),
     exportStatus: $('export-status'),
   };
@@ -37,7 +35,7 @@
   const app = {
     box: null,
     boxes: [],           // [{ name, title, status, done }] for the dropdown
-    meta: null,          // { status, done, doneReady } for the open box
+    meta: null,          // { status, done } for the open box
     doneSaving: false,
     rows: [],
     rowParts: new Map(), // key → cached elements for that row
@@ -144,7 +142,7 @@
   // ---- box list and status ----
 
   const boxLabel = (b) => b.name + (b.done ? ' ✓' : '');
-  const metaFrom = (data) => ({ status: data.status, done: data.done, doneReady: data.doneReady });
+  const metaFrom = (data) => ({ status: data.status, done: data.done });
 
   function renderBoxList() {
     ui.select.replaceChildren(...app.boxes.map((b) => new Option(boxLabel(b), b.name)));
@@ -160,8 +158,6 @@
 
     ui.statusBadge.textContent = meta.status;
     ui.statusBadge.dataset.done = String(meta.done);
-    ui.doneToggle.hidden = !meta.doneReady;
-    ui.doneHint.hidden = meta.doneReady;
     ui.doneInput.checked = meta.done;
 
     const listed = app.boxes.find((b) => b.name === app.box);

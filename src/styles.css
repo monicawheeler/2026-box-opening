@@ -121,13 +121,10 @@ main { padding: 0 0.75rem calc(2rem + env(safe-area-inset-bottom)); }
   border: 1px solid var(--pine); border-radius: var(--pill); background: var(--paper);
   color: var(--pine); font-weight: 600; cursor: pointer;
 }
-.done-toggle[hidden] { display: none; }
 .done-toggle input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--pine); }
 .done-toggle:has(input:checked) { background: var(--pine); color: #fff; }
 .done-toggle:has(input:checked) input { accent-color: #fff; }
 .done-toggle:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.box-done-hint { margin: 0; color: var(--muted); font-size: 0.875rem; }
-.box-done-hint[hidden] { display: none; }
 
 /* Export */
 .export { margin: 1rem 0 0; text-align: center; }

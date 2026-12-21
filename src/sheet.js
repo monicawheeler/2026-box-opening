@@ -2,7 +2,8 @@
  * The sheet contract, in one place. Pure: shared by Apps Script (pushed as a
  * server file) and Node tests.
  *
- * Set tab layout: title in B2, Box Status formula in F5, Done checkbox in G5,
+ * Set tab layout: title in B2, Base Card Total in B5, Box Status formula in F5
+ * (=IF(G5, "Done", IF(D5>0, "In Progress / Opened", "Unopened"))), Done checkbox in G5,
  * header in B7:F7, data rows from row 8 until "Total Pulls" or a blank row.
  *   parseSummary takes getRange(SUMMARY_RANGE).getDisplayValues()
  *   parseBoxRows takes getRange(HEADER_ROW, column('category'), n, WIDTH).getValues()
@@ -24,10 +25,7 @@
 
   const HEADER_ROW = 7;
   const SUMMARY_RANGE = 'B2:G7'; // title, summary block, Done checkbox, header: one read
-  const STATUS_CELL = 'F5';
   const DONE_CELL = 'G5';
-  const DONE_LABEL_CELL = 'G4';
-  const STATUS_FORMULA = '=IF(' + DONE_CELL + ', "Done", IF(D5>0, "In Progress / Opened", "Unopened"))';
   const FIRST_COLUMN = 2; // B
   const COLUMNS = ['category', 'type', 'count', 'parallel', 'notes']; // B..F
   const WIDTH = COLUMNS.length;
@@ -53,9 +51,6 @@
     baseTotal: Number(String(values[3][0]).replace(/[^\d.]/g, '')) || null,
     isSetTab: isHeader(values[5][0]),
   });
-
-  /** True once setupDoneCheckbox has pointed the status formula at the Done checkbox. */
-  const usesDoneCheckbox = (formula) => new RegExp('\\b' + DONE_CELL + '\\b', 'i').test(String(formula || ''));
 
   /** @returns {Row[] | null} null when the values don't start with the header */
   function parseBoxRows(values) {
@@ -83,8 +78,8 @@
   const findRow = (rows, key) => rows.find((r) => r.key === toKey(key)) || null;
 
   const api = {
-    HEADER_ROW, SUMMARY_RANGE, STATUS_CELL, DONE_CELL, DONE_LABEL_CELL, STATUS_FORMULA, WIDTH,
-    column, toKey, isHeader, isHitType, parseSummary, usesDoneCheckbox, parseBoxRows, findRow,
+    HEADER_ROW, SUMMARY_RANGE, DONE_CELL, WIDTH,
+    column, isHeader, isHitType, parseSummary, parseBoxRows, findRow,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

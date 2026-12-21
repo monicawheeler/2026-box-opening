@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseBoxRows, parseSummary, findRow, isHeader, isHitType, column, usesDoneCheckbox, STATUS_FORMULA, HEADER_ROW } = require('../src/sheet.js');
+const { parseBoxRows, parseSummary, findRow, isHeader, isHitType, column, HEADER_ROW } = require('../src/sheet.js');
 
 // values = getRange(B7:F<lastRow>).getValues()
 const values = [
@@ -71,11 +71,4 @@ test('parseSummary: title, status, Done checkbox and set-tab check from B2:G7 in
   assert.equal(parseSummary(summary).done, true);
   summary[5][0] = 'Something else';
   assert.equal(parseSummary(summary).isSetTab, false);
-});
-
-test('status formula: reads the Done checkbox first, then pulls', () => {
-  assert.equal(STATUS_FORMULA, '=IF(G5, "Done", IF(D5>0, "In Progress / Opened", "Unopened"))');
-  assert.equal(usesDoneCheckbox(STATUS_FORMULA), true);
-  assert.equal(usesDoneCheckbox('=IF(D5>0, "In Progress / Opened", "Unopened")'), false);
-  assert.equal(usesDoneCheckbox(''), false);
 });
