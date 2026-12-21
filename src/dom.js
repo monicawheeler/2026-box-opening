@@ -201,15 +201,22 @@
     }
   }
 
-  function closeNote(key) {
+  function closeNote(key, returnFocus) {
     app.openNotes.delete(key);
     updateRow(key);
+    if (returnFocus) app.rowEls.get(key).querySelector('.note-toggle').focus();
+  }
+
+  function cancelNote(key, form) {
+    delete form.dataset.skipBlurSave;
+    form.reset();
+    closeNote(key, true);
   }
 
   function saveNote(key, form, close) {
     const row = findRow(key);
     const entry = S.buildNoteEntry(form.elements.parallel.value, form.elements.note.value);
-    if (!row || !entry) { if (close) closeNote(key); return; }
+    if (!row || !entry) { if (close) closeNote(key, true); return; }
 
     const box = app.box;
     const previous = { parallel: row.parallel, notes: row.notes };
@@ -217,8 +224,7 @@
     form.elements.note.value = '';
     row.parallel = S.appendLine(row.parallel, entry.parallel);
     row.notes = S.appendLine(row.notes, entry.note);
-    if (close) app.openNotes.delete(key);
-    updateRow(key);
+    if (close) closeNote(key, true); else updateRow(key);
 
     api.appendNote(box, key, entry.parallel, entry.note).then(function (res) {
       if (box !== app.box) return;
@@ -302,17 +308,31 @@
     if (event.target.closest('.note-toggle')) {
       return app.openNotes.has(key) ? closeNote(key) : openNote(key, true);
     }
-    if (event.target.closest('.retry')) scheduleSend(app.box, key, 0);
+    if (event.target.closest('.retry')) return scheduleSend(app.box, key, 0);
+    if (event.target.closest('.note-cancel')) cancelNote(key, event.target.closest('.note-form'));
+  });
+
+  // Tapping Cancel or Save blurs the input first (iOS gives no relatedTarget),
+  // so flag the form to skip the blur auto-save; the button's own action wins.
+  ui.list.addEventListener('pointerdown', function (event) {
+    const btn = event.target.closest('.note-cancel, .note-save');
+    if (btn) btn.form.dataset.skipBlurSave = 'true';
   });
 
   ui.list.addEventListener('submit', function (event) {
     event.preventDefault();
     const form = event.target;
+    delete form.dataset.skipBlurSave;
     saveNote(form.closest('.row').dataset.key, form, true);
   });
 
   // Enter in Parallel moves to Note instead of submitting.
   ui.list.addEventListener('keydown', function (event) {
+    const form = event.target.closest && event.target.closest('.note-form');
+    if (event.key === 'Escape' && form) {
+      form.dataset.skipBlurSave = 'true';
+      return cancelNote(form.closest('.row').dataset.key, form);
+    }
     if (event.key === 'Enter' && event.target.name === 'parallel') {
       event.preventDefault();
       event.target.form.elements.note.focus();
@@ -323,6 +343,7 @@
   ui.list.addEventListener('focusout', function (event) {
     const form = event.target.closest('.note-form');
     if (!form || form.contains(event.relatedTarget)) return;
+    if (form.dataset.skipBlurSave) { delete form.dataset.skipBlurSave; return; }
     saveNote(form.closest('.row').dataset.key, form, false);
   });
 

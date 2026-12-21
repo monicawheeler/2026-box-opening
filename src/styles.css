@@ -108,10 +108,10 @@ main { padding: 0 0.75rem calc(2rem + env(safe-area-inset-bottom)); }
   border: 2px solid var(--line); border-radius: 0.5rem;
 }
 .field input:focus { border-color: var(--green-700); }
-.note-save {
-  min-height: 2.75rem; border: 0; border-radius: 0.5rem;
-  background: var(--green-700); color: #fff; font-weight: 700;
-}
+.note-actions { display: flex; gap: 0.5rem; }
+.note-cancel, .note-save { flex: 1; min-height: 2.75rem; border-radius: 0.5rem; font-weight: 700; }
+.note-cancel { border: 2px solid var(--line); background: var(--paper); }
+.note-save { border: 2px solid var(--green-700); background: var(--green-700); color: #fff; }
 
 @media (min-width: 40rem) {
   main { max-width: 40rem; margin-inline: auto; }
@@ -124,5 +124,5 @@ main { padding: 0 0.75rem calc(2rem + env(safe-area-inset-bottom)); }
 }
 
 @media (forced-colors: active) {
-  .tap, .note-save, .row-badge { border: 2px solid ButtonText; }
+  .tap, .row-badge { border: 2px solid ButtonText; }
 }
