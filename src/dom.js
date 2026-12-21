@@ -324,6 +324,7 @@
     ui.title.textContent = '';
     setMessage('Loading…', 'info');
     lastBox.set(name);
+    api.setCurrentBox(name).catch(() => { /* the display just keeps its current box */ });
     return api.getBoxData(name)
       .then((data) => {
         if (app.box !== name) return;

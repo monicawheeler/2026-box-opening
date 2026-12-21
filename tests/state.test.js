@@ -153,22 +153,45 @@ test('noteEntries: paired entries with placeholders emptied and reference text s
   ]);
 });
 
-test('buildNotesCsv: one line per note across boxes, with a header', () => {
+test('pulledNotes: note entries only for rows with a count above zero', () => {
+  const rows = [
+    { key: 'sketch cards', category: 'Sketch cards', type: 'Hit', isHit: true, count: 2, parallel: 'Red /5\n—', notes: 'Rey\nLuke' },
+    { key: 'autographs', category: 'Autographs', type: 'Hit', isHit: true, count: 0, parallel: '', notes: 'stray note' },
+    { key: 'base set', category: 'Base Set', type: 'Base', isHit: false, count: 40, parallel: '', notes: 'Base card total: 100' },
+  ];
+  assert.deepEqual(S.pulledNotes(rows), [
+    { key: 'sketch cards', category: 'Sketch cards', type: 'Hit', isHit: true, count: 2, parallel: 'Red /5', note: 'Rey' },
+    { key: 'sketch cards', category: 'Sketch cards', type: 'Hit', isHit: true, count: 2, parallel: '', note: 'Luke' },
+  ]);
+});
+
+test('addedNotes: entries that appeared since the previous read, newest last', () => {
+  const before = [{ key: 'sketch cards', category: 'Sketch cards', type: 'Hit', isHit: true, count: 1, parallel: 'Red /5', notes: 'Rey' }];
+  const after = [
+    { ...before[0], count: 2, parallel: 'Red /5\nGold /1', notes: 'Rey\nLuke' },
+    { key: 'autographs', category: 'Autographs', type: 'Hit', isHit: true, count: 1, parallel: '', notes: 'Hamill' },
+  ];
+  assert.deepEqual(S.addedNotes(before, after).map((e) => e.note), ['Luke', 'Hamill']);
+  assert.deepEqual(S.addedNotes(after, after), []);
+});
+
+test('buildNotesCsv: pulled entries with notes, one line per note, with Count', () => {
   const boxes = [
     { name: 'TLJ', title: '2017 Topps Star Wars: The Last Jedi', rows: [
-      { category: 'Sketch cards', type: 'Hit', parallel: 'Red /5\n—', notes: 'Rey, by "Kyle"\nLuke' },
-      { category: 'Base Set', type: 'Base', parallel: '', notes: 'Base card total: 100' },
+      { key: 'sketch cards', category: 'Sketch cards', type: 'Hit', count: 2, parallel: 'Red /5\n—', notes: 'Rey, by "Kyle"\nLuke' },
+      { key: 'autographs', category: 'Autographs', type: 'Hit', count: 0, parallel: '', notes: 'typed by mistake' },
+      { key: 'base set', category: 'Base Set', type: 'Base', count: 30, parallel: '', notes: 'Base card total: 100' },
     ] },
-    { name: 'Journey', title: 'Journey', rows: [{ category: 'Autographs', type: 'Hit', parallel: '', notes: '=Hamill' }] },
+    { name: 'Journey', title: 'Journey', rows: [{ key: 'autographs', category: 'Autographs', type: 'Hit', count: 1, parallel: '', notes: '=Hamill' }] },
   ];
   const lines = S.buildNotesCsv(boxes).split('\r\n');
-  assert.equal(lines[0], 'Box,Set,Category,Type,Parallel / Variant,Note');
-  assert.equal(lines[1], 'TLJ,2017 Topps Star Wars: The Last Jedi,Sketch cards,Hit,Red /5,"Rey, by ""Kyle"""');
-  assert.equal(lines[2], 'TLJ,2017 Topps Star Wars: The Last Jedi,Sketch cards,Hit,,Luke');
-  assert.equal(lines[3], "Journey,Journey,Autographs,Hit,,'=Hamill", 'formula-looking text is neutralized');
-  assert.equal(lines.length, 4, 'reference notes are not exported');
+  assert.equal(lines[0], 'Box,Set,Category,Type,Count,Parallel / Variant,Note');
+  assert.equal(lines[1], 'TLJ,2017 Topps Star Wars: The Last Jedi,Sketch cards,Hit,2,Red /5,"Rey, by ""Kyle"""');
+  assert.equal(lines[2], 'TLJ,2017 Topps Star Wars: The Last Jedi,Sketch cards,Hit,2,,Luke');
+  assert.equal(lines[3], "Journey,Journey,Autographs,Hit,1,,'=Hamill", 'formula-looking text is neutralized');
+  assert.equal(lines.length, 4, 'zero-count rows and reference notes are left out');
 });
 
 test('buildNotesCsv: header only when there are no notes', () => {
-  assert.equal(S.buildNotesCsv([{ name: 'A', title: 'A', rows: [] }]), 'Box,Set,Category,Type,Parallel / Variant,Note');
+  assert.equal(S.buildNotesCsv([{ name: 'A', title: 'A', rows: [] }]), 'Box,Set,Category,Type,Count,Parallel / Variant,Note');
 });

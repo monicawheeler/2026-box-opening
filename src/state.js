@@ -106,7 +106,26 @@
   /** Display lines: "Parallel — Note". */
   const noteLines = (row) => noteEntries(row).map((e) => [e.parallel, e.note].filter(Boolean).join(' — '));
 
-  const CSV_HEADER = ['Box', 'Set', 'Category', 'Type', 'Parallel / Variant', 'Note'];
+  /** Note entries for rows that were actually pulled (count > 0), flattened with their row's details. */
+  const pulledNotes = (rows) => rows
+    .filter((row) => Number(row.count) > 0)
+    .flatMap((row) => noteEntries(row).map((e) => ({
+      key: row.key, category: row.category, type: row.type, isHit: Boolean(row.isHit), count: Number(row.count), ...e,
+    })));
+
+  /** Pulled-note entries in `next` that weren't in `prev`, compared per row by position. */
+  function addedNotes(prevRows, nextRows) {
+    const seen = new Map();
+    pulledNotes(prevRows).forEach((e) => seen.set(e.key, (seen.get(e.key) || 0) + 1));
+    const index = new Map();
+    return pulledNotes(nextRows).filter((e) => {
+      const i = index.get(e.key) || 0;
+      index.set(e.key, i + 1);
+      return i >= (seen.get(e.key) || 0);
+    });
+  }
+
+  const CSV_HEADER = ['Box', 'Set', 'Category', 'Type', 'Count', 'Parallel / Variant', 'Note'];
 
   /** Quote when needed; prefix text a spreadsheet would run as a formula. */
   function csvCell(value) {
@@ -115,12 +134,12 @@
     return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   }
 
-  /** Every note across boxes, one CSV line each. boxes: [{ name, title, rows }]. */
+  /** Pulled entries with notes across boxes, one CSV line per note. boxes: [{ name, title, rows }]. */
   function buildNotesCsv(boxes) {
     const lines = [CSV_HEADER];
-    boxes.forEach((box) => box.rows.forEach((row) => noteEntries(row).forEach((e) => {
-      lines.push([box.name, box.title, row.category, row.type, e.parallel, e.note]);
-    })));
+    boxes.forEach((box) => pulledNotes(box.rows).forEach((e) => {
+      lines.push([box.name, box.title, e.category, e.type, e.count, e.parallel, e.note]);
+    }));
     return lines.map((cells) => cells.map(csvCell).join(',')).join('\r\n');
   }
 
@@ -128,7 +147,7 @@
 
   const api = {
     BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus, isRecent,
-    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteEntries, noteLines, buildNotesCsv, boxTotal,
+    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteEntries, noteLines, pulledNotes, addedNotes, buildNotesCsv, boxTotal,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -1,42 +1,5 @@
-/* Warm evergreen palette, pill controls. One loud color: pine, on +1 and primary actions. */
-:root {
-  --cream: #faf8f3;
-  --paper: #fff;
-  --ink: #1c2b22;
-  --muted: #56645a;
-  --line: #e7e2d6;
-  --line-soft: #efebe1;
-  --neutral: #efebe1;
-  --neutral-press: #e4dfd2;
-  --pine: #1f4d3a;
-  --pine-press: #173b2c;
-  --pine-soft: #e4ede6;
-  --gold-bg: #f6e7c8;
-  --gold-ink: #6e4609;
-  --error: #a3161a;
-  --focus: #2b6cb0;
-  --tap: 3.25rem;
-  --pill: 999px;
-  --field-radius: 0.875rem;
-  color-scheme: light;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  font-size: 100%;
-  line-height: 1.35;
-  color: var(--ink);
-  background: var(--cream);
-  -webkit-text-size-adjust: 100%;
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-
-.visually-hidden {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
-  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
-}
 
 /* Header: blends into the page, hairline below */
 .app-header {

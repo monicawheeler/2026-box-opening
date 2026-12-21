@@ -7,10 +7,31 @@
 const LOCK_WAIT_MS = 10000;
 const MAX_DELTA = 50;
 
-function doGet() {
-  return HtmlService.createHtmlOutputFromFile('Index')
-    .setTitle('Box Opening Logger')
+const CURRENT_BOX_KEY = 'currentBox';
+
+/** The logger by default; ?view=display serves the read-only display. */
+function doGet(e) {
+  const display = e && e.parameter && e.parameter.view === 'display';
+  return HtmlService.createHtmlOutputFromFile(display ? 'Display' : 'Index')
+    .setTitle(display ? 'Box Opening Display' : 'Box Opening Logger')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
+}
+
+/** Remember the box a phone is showing, so the display can follow it. */
+function setCurrentBox(sheetName) {
+  sheet_(sheetName); // must exist
+  PropertiesService.getScriptProperties().setProperty(CURRENT_BOX_KEY, sheetName);
+  return { name: sheetName };
+}
+
+/** Data for the display: a pinned box, else the box a phone last opened, else the first set tab. */
+function getDisplayData(pinnedBox) {
+  const remembered = PropertiesService.getScriptProperties().getProperty(CURRENT_BOX_KEY);
+  for (const name of [pinnedBox, remembered]) {
+    if (name && SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name)) return getBoxData(name);
+  }
+  const first = listBoxes()[0];
+  return first ? getBoxData(first.name) : null;
 }
 
 /** Set tabs only, one read per tab. */

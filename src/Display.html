@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Box Opening Display</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="display.css">
+</head>
+<body>
+  <div class="stage">
+    <header class="d-head">
+      <div class="d-heading">
+        <p class="eyebrow">Now opening</p>
+        <h1 id="d-title" class="d-title">Loading…</h1>
+      </div>
+      <dl class="d-stats">
+        <div class="stat"><dt>Total pulls</dt><dd id="d-total">0</dd></div>
+        <div class="stat stat-hits"><dt>Hits</dt><dd id="d-hits">0</dd></div>
+        <div class="stat"><dt>Status</dt><dd><span id="d-status" class="d-status">—</span></dd></div>
+      </dl>
+    </header>
+
+    <main class="d-main">
+      <ul id="d-tiles" class="tiles" aria-label="Pulls by category"></ul>
+      <aside class="feed" aria-labelledby="feed-title">
+        <h2 id="feed-title" class="eyebrow">Hits &amp; notes</h2>
+        <ol id="d-feed" class="feed-list" aria-live="polite"></ol>
+        <p id="d-empty" class="feed-empty">Nothing noted yet.</p>
+      </aside>
+    </main>
+
+    <p id="d-message" class="d-message" role="status"></p>
+  </div>
+
+  <template id="tile-template">
+    <li class="tile">
+      <span class="tile-name"></span>
+      <span class="tile-tag" hidden>Hit</span>
+      <span class="tile-count">0</span>
+    </li>
+  </template>
+
+  <template id="feed-template">
+    <li class="feed-item">
+      <span class="feed-cat"></span>
+      <span class="feed-text"></span>
+    </li>
+  </template>
+
+  <script src="mock.js" data-dev></script>
+  <script src="state.js"></script>
+  <script src="api.js"></script>
+  <script src="display.js"></script>
+</body>
+</html>

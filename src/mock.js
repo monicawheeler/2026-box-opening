@@ -26,6 +26,8 @@
     'Journey TLJ': makeBox('2017 Topps Journey to Star Wars: The Last Jedi', 110, ['Blueprints', 'Character', 'Character Retro Stickers', 'Darkness Rises', 'Illustrated Characters', 'Rey Continuity']),
   };
 
+  let currentBox = null;
+
   const failing = /[?&]fail\b/.test(root.location.search);
   const copy = (value) => JSON.parse(JSON.stringify(value));
   const findRow = (name, key) => {
@@ -43,6 +45,8 @@
       name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done,
       doneReady: !/[?&]nosetup\b/.test(root.location.search), rows: copy(boxes[name].rows),
     }),
+    setCurrentBox: (name) => { currentBox = name; return { name }; },
+    getDisplayData: (pinned) => server.getBoxData([pinned, currentBox].find((n) => n && boxes[n]) || Object.keys(boxes)[0]),
     getAllBoxData: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title, rows: copy(boxes[name].rows) })),
     setBoxDone: (name, done) => {
       boxes[name].done = Boolean(done);
