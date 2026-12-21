@@ -141,9 +141,20 @@ test('appendLine: appends on a new line, never overwrites', () => {
   assert.equal(S.appendLine('first', ''), 'first');
 });
 
-test('boxTotal: sums displayed counts including pending taps', () => {
-  const pending = { 'base set': { queued: 1, inFlight: 1 } };
-  assert.equal(S.boxTotal(local, pending), 1 + 4 + 2);
+test('boxTotal: sums displayed counts including pending taps, leaving out Base', () => {
+  const pending = { 'base set': { queued: 1, inFlight: 1 }, 'sketch cards': { queued: 2, inFlight: 0 } };
+  assert.equal(S.boxTotal(local, pending), 1 + 2, 'only Sketch cards counts; Base Set is excluded');
+});
+
+test('isBaseRow: Type "Base", case and whitespace insensitive', () => {
+  assert.equal(S.isBaseRow({ type: ' base ' }), true);
+  assert.equal(S.isBaseRow({ type: 'Insert' }), false);
+});
+
+test('logOrder: Base rows move to the end, everything else keeps sheet order', () => {
+  const rows = [{ key: 'base set', type: 'Base' }, { key: 'sketch cards', type: 'Hit' }, { key: 'resist', type: 'Insert' }];
+  assert.deepEqual(S.logOrder(rows).map((r) => r.key), ['sketch cards', 'resist', 'base set']);
+  assert.deepEqual(rows.map((r) => r.key), ['base set', 'sketch cards', 'resist'], 'input not mutated');
 });
 
 test('noteEntries: paired entries with placeholders emptied and reference text skipped', () => {
@@ -194,4 +205,13 @@ test('buildNotesCsv: pulled entries with notes, one line per note, with Count', 
 
 test('buildNotesCsv: header only when there are no notes', () => {
   assert.equal(S.buildNotesCsv([{ name: 'A', title: 'A', rows: [] }]), 'Box,Set,Category,Type,Count,Parallel / Variant,Note');
+});
+
+test('appendNotePair: keeps Parallel and Notes lines paired when one column is shorter', () => {
+  const base = { parallel: '', notes: 'Base card total: 100' };
+  const once = S.appendNotePair(base, { parallel: 'Gold /50', note: 'Base #12 Poe' });
+  assert.deepEqual(once, { parallel: '—\nGold /50', notes: 'Base card total: 100\nBase #12 Poe' });
+  assert.deepEqual(S.noteLines(once), ['Gold /50 — Base #12 Poe']);
+  assert.deepEqual(S.appendNotePair({ parallel: '', notes: '' }, { parallel: 'Red /5', note: '—' }), { parallel: 'Red /5', notes: '—' });
+  assert.deepEqual(S.appendNotePair({ parallel: 'A\nB', notes: 'x' }, { parallel: 'C', note: 'y' }), { parallel: 'A\nB\nC', notes: 'x\n—\ny' });
 });

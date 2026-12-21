@@ -82,6 +82,18 @@
     note: entry.note === BLANK ? '' : entry.note,
   });
 
+  const lineCount = (text) => (text ? String(text).split('\n').length : 0);
+
+  /** Append a note entry to a row's Parallel and Notes cells, padding the shorter column so lines stay paired. */
+  function appendNotePair({ parallel, notes }, entry) {
+    const lines = Math.max(lineCount(parallel), lineCount(notes));
+    const pad = (text) => [text, ...Array(lines - lineCount(text)).fill(BLANK)].filter((t, i) => i > 0 || t).join('\n');
+    return {
+      parallel: appendLine(pad(parallel), entry.parallel),
+      notes: appendLine(pad(notes), entry.note),
+    };
+  }
+
   function appendLine(existing, addition) {
     const a = String(addition || '');
     const e = String(existing || '');
@@ -143,11 +155,19 @@
     return lines.map((cells) => cells.map(csvCell).join(',')).join('\r\n');
   }
 
-  const boxTotal = (rows, pending = {}) => rows.reduce((sum, r) => sum + displayCount(r.count, pending[r.key]), 0);
+  /** Base cards aren't counted one by one, so Base rows stay out of totals and sit last in the logger. */
+  const isBaseRow = (row) => String(row.type || '').trim().toLowerCase() === 'base';
+
+  const logOrder = (rows) => [...rows.filter((r) => !isBaseRow(r)), ...rows.filter(isBaseRow)];
+
+  /** Total pulls shown in the header: every row except Base, including pending taps. */
+  const boxTotal = (rows, pending = {}) => rows
+    .filter((r) => !isBaseRow(r))
+    .reduce((sum, r) => sum + displayCount(r.count, pending[r.key]), 0);
 
   const api = {
     BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus, isRecent,
-    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteEntries, noteLines, pulledNotes, addedNotes, buildNotesCsv, boxTotal,
+    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, appendNotePair, noteEntries, noteLines, pulledNotes, addedNotes, buildNotesCsv, isBaseRow, logOrder, boxTotal,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

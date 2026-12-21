@@ -50,6 +50,7 @@ function getBoxData(sheetName) {
     title: summary.title || sheetName,
     status: summary.status,
     done: summary.done,
+    baseTotal: summary.baseTotal,
     doneReady: BoxSheet.usesDoneCheckbox(sheet.getRange(BoxSheet.STATUS_CELL).getFormula()),
     rows: readRows_(sheet),
   };
@@ -121,7 +122,7 @@ function appendNote(sheetName, key, parallel, note) {
   if (!entry) throw new Error('Empty note');
   return withLock_(() => {
     const { sheet, row } = locate_(sheetName, key);
-    const next = { parallel: BoxState.appendLine(row.parallel, entry.parallel), notes: BoxState.appendLine(row.notes, entry.note) };
+    const next = BoxState.appendNotePair(row, entry);
     sheet.getRange(row.rowNumber, BoxSheet.column('parallel'), 1, 2).setValues([[next.parallel, next.notes]]);
     return { key: row.key, ...next };
   });

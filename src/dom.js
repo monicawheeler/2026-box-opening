@@ -289,8 +289,7 @@
     const box = app.box;
     const previous = { parallel: row.parallel, notes: row.notes };
     form.reset();
-    row.parallel = S.appendLine(row.parallel, entry.parallel);
-    row.notes = S.appendLine(row.notes, entry.note);
+    Object.assign(row, S.appendNotePair(row, entry));
     if (close) closeNote(key);
     else updateRow(key);
 
@@ -328,7 +327,7 @@
     return api.getBoxData(name)
       .then((data) => {
         if (app.box !== name) return;
-        app.rows = data.rows;
+        app.rows = S.logOrder(data.rows);
         app.meta = metaFrom(data);
         ui.title.textContent = data.title;
         document.title = data.title + ' · Box Opening Logger';
@@ -350,7 +349,7 @@
       .then((data) => {
         if (app.box !== box) return;
         const keysBefore = app.rows.map((r) => r.key).join('|');
-        app.rows = S.mergeRefresh(app.rows, data.rows, {
+        app.rows = S.mergeRefresh(app.rows, S.logOrder(data.rows), {
           pending: storeFor(box).pending,
           openNoteKeys: [...app.openNotes],
         });

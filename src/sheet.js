@@ -50,6 +50,7 @@
     title: String(values[0][0] || '').trim(),
     status: String(values[3][4] || '').trim(),
     done: toKey(values[3][5]) === 'true',
+    baseTotal: Number(String(values[3][0]).replace(/[^\d.]/g, '')) || null,
     isSetTab: isHeader(values[5][0]),
   });
 

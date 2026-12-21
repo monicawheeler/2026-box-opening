@@ -16,6 +16,7 @@
   const $ = (id) => document.getElementById(id);
   const ui = {
     title: $('d-title'),
+    base: $('d-base'),
     total: $('d-total'),
     hits: $('d-hits'),
     status: $('d-status'),
@@ -36,7 +37,9 @@
     return Promise.resolve(Object.fromEntries(new URLSearchParams(window.location.search)));
   }
 
-  const sum = (rows, keep = () => true) => rows.filter(keep).reduce((n, r) => n + r.count, 0);
+  const sum = (rows, keep) => rows.filter(keep).reduce((n, r) => n + r.count, 0);
+  /** Base cards aren't counted one by one: no Base tile, and Base stays out of the total. */
+  const tileRows = (rows) => rows.filter((r) => !S.isBaseRow(r));
   const noteText = (e) => [e.parallel, e.note].filter(Boolean).join(' — ');
 
   function flash(el, className) {
@@ -50,7 +53,9 @@
 
   function renderHeader(data) {
     ui.title.textContent = data.title;
-    ui.total.textContent = sum(data.rows);
+    ui.total.textContent = S.boxTotal(data.rows);
+    ui.base.hidden = !data.baseTotal;
+    ui.base.textContent = data.baseTotal ? 'Base set · ' + data.baseTotal + ' cards' : '';
     ui.hits.textContent = sum(data.rows, (r) => r.isHit);
     ui.status.textContent = data.status || '—';
     ui.status.dataset.done = String(Boolean(data.done));
@@ -74,7 +79,7 @@
   }
 
   function renderTiles(rows, previous) {
-    const sameRows = rows.map((r) => r.key).join('|') === view.rows.map((r) => r.key).join('|');
+    const sameRows = rows.map((r) => r.key).join('|') === previous.map((r) => r.key).join('|') && view.tiles.size > 0;
     if (!sameRows) {
       view.tiles.clear();
       ui.tiles.replaceChildren(...rows.map(buildTile));
@@ -111,7 +116,7 @@
     const previous = boxChanged ? [] : view.rows;
 
     renderHeader(data);
-    renderTiles(data.rows, previous);
+    renderTiles(tileRows(data.rows), tileRows(previous));
 
     let added = [];
     const notesRemoved = S.pulledNotes(data.rows).length < S.pulledNotes(previous).length;

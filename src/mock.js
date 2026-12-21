@@ -11,6 +11,7 @@
 
   const makeBox = (title, baseTotal, categories) => ({
     title,
+    baseTotal,
     done: false,
     rows: ['Base Set', 'Sketch cards', 'Autographs', ...categories].map((category, i) => {
       const type = i === 0 ? 'Base' : i <= 2 ? 'Hit' : 'Insert';
@@ -43,6 +44,7 @@
     listBoxes: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done })),
     getBoxData: (name) => ({
       name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done,
+      baseTotal: boxes[name].baseTotal,
       doneReady: !/[?&]nosetup\b/.test(root.location.search), rows: copy(boxes[name].rows),
     }),
     setCurrentBox: (name) => { currentBox = name; return { name }; },
@@ -59,9 +61,7 @@
     },
     appendNote: (name, key, parallel, note) => {
       const row = findRow(name, key);
-      const entry = root.BoxState.buildNoteEntry(parallel, note);
-      row.parallel = root.BoxState.appendLine(row.parallel, entry.parallel);
-      row.notes = root.BoxState.appendLine(row.notes, entry.note);
+      Object.assign(row, root.BoxState.appendNotePair(row, root.BoxState.buildNoteEntry(parallel, note)));
       return { key, parallel: row.parallel, notes: row.notes };
     },
   };
