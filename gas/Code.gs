@@ -1,12 +1,9 @@
 /**
- * Box Opening Logger — Apps Script web app.
- * Bound to the "2026 Christmas Box Opening Extravaganza" spreadsheet.
- * Pure helpers live in state.js (BoxState) and sheet.js (BoxSheet).
+ * Box Opening Logger — Apps Script web app, bound to the spreadsheet.
+ * Runs as the person opening it, so the sheet's sharing is the access control.
+ * The sheet layout lives in sheet.js (BoxSheet); note helpers in state.js (BoxState).
  */
 
-const COUNT_COL = 4;    // D: Pulls / Count
-const PARALLEL_COL = 5; // E: Parallel / Variant
-const NOTES_COL = 6;    // F: Notes
 const LOCK_WAIT_MS = 10000;
 const MAX_DELTA = 50;
 
@@ -16,33 +13,27 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
 
-/** Set tabs only: any tab whose B7 reads "Category / Set". */
+/** Set tabs only: tabs whose header cell matches the sheet contract. */
 function listBoxes() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheets()
-    .filter(function (sh) {
-      return BoxSheet.toKey(sh.getRange(BoxSheet.HEADER_ROW, 2).getValue()) === 'category / set';
-    })
-    .map(function (sh) {
-      return { name: sh.getName(), title: sh.getRange('B2').getDisplayValue() || sh.getName() };
-    });
+    .filter((sheet) => BoxSheet.isHeader(sheet.getRange(BoxSheet.HEADER_ROW, BoxSheet.column('category')).getValue()))
+    .map((sheet) => ({ name: sheet.getName(), title: title_(sheet) }));
 }
 
 function getBoxData(sheetName) {
   const sheet = sheet_(sheetName);
-  return { name: sheetName, title: sheet.getRange('B2').getDisplayValue() || sheetName, rows: readRows_(sheet) };
+  return { name: sheetName, title: title_(sheet), rows: readRows_(sheet) };
 }
 
-/** Add delta to a row's count. Returns the new count. Never goes below zero. */
+/** Add delta to a row's count; never below zero. Returns the new count. */
 function applyDelta(sheetName, key, delta) {
   delta = Number(delta);
-  if (!Number.isInteger(delta) || Math.abs(delta) > MAX_DELTA) throw new Error('Invalid delta: ' + delta);
-  return withLock_(function () {
-    const sheet = sheet_(sheetName);
-    const row = row_(sheet, key);
+  if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > MAX_DELTA) throw new Error('Invalid delta: ' + delta);
+  return withLock_(() => {
+    const { sheet, row } = locate_(sheetName, key);
     const count = Math.max(0, row.count + delta);
-    sheet.getRange(row.rowNumber, COUNT_COL).setValue(count);
-    SpreadsheetApp.flush();
-    return { key: row.key, count: count };
+    sheet.getRange(row.rowNumber, BoxSheet.column('count')).setValue(count);
+    return { key: row.key, count };
   });
 }
 
@@ -50,23 +41,24 @@ function applyDelta(sheetName, key, delta) {
 function appendNote(sheetName, key, parallel, note) {
   const entry = BoxState.buildNoteEntry(parallel, note);
   if (!entry) throw new Error('Empty note');
-  return withLock_(function () {
-    const sheet = sheet_(sheetName);
-    const row = row_(sheet, key);
-    const values = [[BoxState.appendLine(row.parallel, entry.parallel), BoxState.appendLine(row.notes, entry.note)]];
-    sheet.getRange(row.rowNumber, PARALLEL_COL, 1, 2).setValues(values);
-    SpreadsheetApp.flush();
-    return { key: row.key, parallel: values[0][0], notes: values[0][1] };
+  return withLock_(() => {
+    const { sheet, row } = locate_(sheetName, key);
+    const next = { parallel: BoxState.appendLine(row.parallel, entry.parallel), notes: BoxState.appendLine(row.notes, entry.note) };
+    sheet.getRange(row.rowNumber, BoxSheet.column('parallel'), 1, 2).setValues([[next.parallel, next.notes]]);
+    return { key: row.key, ...next };
   });
 }
 
-// ---- private helpers (trailing underscore hides them from google.script.run) ----
+// ---- private helpers (a trailing underscore hides them from google.script.run) ----
 
+/** Serialize writes from both phones. flush() commits before the lock is released. */
 function withLock_(fn) {
   const lock = LockService.getScriptLock();
   lock.waitLock(LOCK_WAIT_MS);
   try {
-    return fn();
+    const result = fn();
+    SpreadsheetApp.flush();
+    return result;
   } finally {
     lock.releaseLock();
   }
@@ -78,16 +70,21 @@ function sheet_(sheetName) {
   return sheet;
 }
 
+function title_(sheet) {
+  return sheet.getRange(BoxSheet.TITLE_CELL).getDisplayValue() || sheet.getName();
+}
+
 function readRows_(sheet) {
-  const lastRow = sheet.getLastRow();
-  if (lastRow < BoxSheet.HEADER_ROW) return [];
-  const values = sheet.getRange(BoxSheet.HEADER_ROW, 2, lastRow - BoxSheet.HEADER_ROW + 1, 5).getValues();
+  const height = sheet.getLastRow() - BoxSheet.HEADER_ROW + 1;
+  if (height < 1) return [];
+  const values = sheet.getRange(BoxSheet.HEADER_ROW, BoxSheet.column('category'), height, BoxSheet.WIDTH).getValues();
   return BoxSheet.parseBoxRows(values) || [];
 }
 
-/** Re-read inside the lock so the row is found by name even if rows moved. */
-function row_(sheet, key) {
-  const row = BoxSheet.findRow(readRows_(sheet), BoxSheet.toKey(key));
-  if (!row) throw new Error('No row "' + key + '" on "' + sheet.getName() + '"');
-  return row;
+/** Find a row by name inside the lock, so inserted or moved rows can't misdirect a write. */
+function locate_(sheetName, key) {
+  const sheet = sheet_(sheetName);
+  const row = BoxSheet.findRow(readRows_(sheet), key);
+  if (!row) throw new Error('No row "' + key + '" on "' + sheetName + '"');
+  return { sheet, row };
 }

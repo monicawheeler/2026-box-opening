@@ -57,6 +57,7 @@ button { cursor: pointer; touch-action: manipulation; }
 main { padding: 0 0.75rem calc(2rem + env(safe-area-inset-bottom)); }
 .box-title { font-size: 1rem; margin: 0.75rem 0 0.25rem; color: var(--green-700); }
 .app-message { margin: 0 0 0.5rem; color: var(--error); font-weight: 600; }
+.app-message[data-tone="info"] { color: var(--muted); font-weight: 400; }
 .app-message:empty { display: none; }
 
 /* Rows */

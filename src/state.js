@@ -1,92 +1,81 @@
 /**
- * Pure state logic for the box-opening logger.
- * No DOM, no network: runs in Node (tests), the browser, and Apps Script.
+ * Pure state logic: no DOM, no network. Runs in Node (tests), the browser,
+ * and Apps Script.
  *
- * A row's count has two parts:
- *   serverCount — the last count confirmed by the Sheet
- *   pending     — { queued, inFlight } taps not yet confirmed
- * The UI always shows serverCount + queued + inFlight.
+ * A row's shown count = serverCount + pending.queued + pending.inFlight
+ *   serverCount — last count confirmed by the Sheet
+ *   queued      — taps not sent yet
+ *   inFlight    — taps in the one request currently out for this row
  */
 (function (root) {
   'use strict';
 
-  function createPending() {
-    return { queued: 0, inFlight: 0 };
-  }
+  /** Placeholder for the empty side of a note, so Parallel and Notes lines stay paired. */
+  const BLANK = '—';
 
-  function isHit(row) {
-    return String(row && row.type || '').trim().toLowerCase() === 'hit';
-  }
+  const createPending = () => ({ queued: 0, inFlight: 0 });
 
-  function displayCount(serverCount, entry) {
-    const e = entry || createPending();
-    return serverCount + e.queued + e.inFlight;
-  }
+  const displayCount = (serverCount, entry = createPending()) => serverCount + entry.queued + entry.inFlight;
 
-  /** Apply a +1/-1 tap. Ignored if it would push the shown count below zero. */
+  /** Apply a +1/-1 tap. Returns the same entry if it would push the shown count below zero. */
   function tap(entry, serverCount, delta) {
     if (displayCount(serverCount, entry) + delta < 0) return entry;
     return { queued: entry.queued + delta, inFlight: entry.inFlight };
   }
 
-  /** Move queued taps into one in-flight request. One request per row at a time. */
+  /** Move queued taps into one request. Only one request per row at a time. */
   function takeBatch(entry) {
-    if (entry.inFlight !== 0 || entry.queued === 0) return { entry: entry, delta: 0 };
+    if (entry.inFlight !== 0 || entry.queued === 0) return { entry, delta: 0 };
     return { entry: { queued: 0, inFlight: entry.queued }, delta: entry.queued };
   }
 
-  /** Server accepted the batch and returned the row's new count. */
-  function confirmBatch(entry, newServerCount) {
-    return { entry: { queued: entry.queued, inFlight: 0 }, serverCount: newServerCount };
-  }
+  /** The server applied the batch and returned the row's new count. */
+  const confirmBatch = (entry, newServerCount) => ({ entry: { queued: entry.queued, inFlight: 0 }, serverCount: newServerCount });
 
-  /** Request failed: put the taps back in the queue so the next send retries them. */
-  function failBatch(entry) {
-    return { queued: entry.queued + entry.inFlight, inFlight: 0 };
-  }
+  /** The request failed: put its taps back in the queue for the next send. */
+  const failBatch = (entry) => ({ queued: entry.queued + entry.inFlight, inFlight: 0 });
 
-  function syncStatus(entry, lastSendFailed) {
-    const e = entry || createPending();
-    if (e.queued === 0 && e.inFlight === 0) return 'saved';
-    return lastSendFailed && e.inFlight === 0 ? 'retry' : 'saving';
+  /** @returns {'idle' | 'saving' | 'saved' | 'retry'} */
+  function syncStatus(entry = createPending(), { failed = false, touched = false } = {}) {
+    if (entry.queued === 0 && entry.inFlight === 0) return touched ? 'saved' : 'idle';
+    return failed && entry.inFlight === 0 ? 'retry' : 'saving';
   }
 
   /**
-   * Merge a polling refresh into local rows. Server wins, except:
-   *  - a row with a batch in flight keeps its local count (the server may or
-   *    may not include that batch yet; confirmBatch settles it)
+   * Merge a polling refresh into local rows. The server wins, except:
+   *  - a row with a request in flight keeps its local count (the refresh may
+   *    or may not include that request; confirmBatch settles it)
    *  - a row with an open note drawer keeps its local parallel/notes
+   * Row order and membership follow the server.
    */
-  function mergeRefresh(localRows, serverRows, opts) {
-    const pending = (opts && opts.pending) || {};
-    const open = new Set((opts && opts.openNoteKeys) || []);
-    const byKey = new Map(localRows.map(function (r) { return [r.key, r]; }));
-
-    return serverRows.map(function (s) {
-      const l = byKey.get(s.key);
-      if (!l) return Object.assign({}, s);
-      const p = pending[s.key];
-      const merged = Object.assign({}, s);
-      if (p && p.inFlight !== 0) merged.count = l.count;
-      if (open.has(s.key)) {
-        merged.parallel = l.parallel;
-        merged.notes = l.notes;
-      }
+  function mergeRefresh(localRows, serverRows, { pending = {}, openNoteKeys = [] } = {}) {
+    const local = new Map(localRows.map((r) => [r.key, r]));
+    const open = new Set(openNoteKeys);
+    return serverRows.map((s) => {
+      const l = local.get(s.key);
+      const merged = { ...s };
+      if (!l) return merged;
+      if (pending[s.key] && pending[s.key].inFlight !== 0) merged.count = l.count;
+      if (open.has(s.key)) Object.assign(merged, { parallel: l.parallel, notes: l.notes });
       return merged;
     });
   }
 
-  function shouldAutoOpenNote(row, delta) {
-    return Boolean(row && row.isHit) && delta > 0;
-  }
+  const shouldAutoOpenNote = (row, delta) => Boolean(row && row.isHit) && delta > 0;
 
-  /** Normalize a note submission. Blank side becomes "—" so E and F lines stay paired. */
+  /** Normalize a note submission. Returns null when both fields are blank. */
   function buildNoteEntry(parallel, note) {
     const p = String(parallel || '').trim();
     const n = String(note || '').trim();
     if (!p && !n) return null;
-    return { parallel: p || '—', note: n || '—' };
+    return { parallel: p || BLANK, note: n || BLANK };
   }
+
+  /** Inverse of buildNoteEntry, for putting unsaved text back in the inputs. */
+  const noteInputs = (entry) => ({
+    parallel: entry.parallel === BLANK ? '' : entry.parallel,
+    note: entry.note === BLANK ? '' : entry.note,
+  });
 
   function appendLine(existing, addition) {
     const a = String(addition || '');
@@ -95,14 +84,23 @@
     return e ? e + '\n' + a : a;
   }
 
-  function boxTotal(rows, pending) {
-    const p = pending || {};
-    return rows.reduce(function (sum, r) { return sum + displayCount(r.count, p[r.key]); }, 0);
+  /** Display lines for a row's notes: "Parallel — Note", placeholders dropped. */
+  function noteLines({ parallel, notes }) {
+    const ps = parallel ? parallel.split('\n') : [];
+    const ns = notes ? notes.split('\n') : [];
+    const lines = [];
+    for (let i = 0; i < Math.max(ps.length, ns.length); i++) {
+      const parts = [ps[i], ns[i]].filter((s) => s && s !== BLANK);
+      if (parts.length) lines.push(parts.join(' — '));
+    }
+    return lines;
   }
 
+  const boxTotal = (rows, pending = {}) => rows.reduce((sum, r) => sum + displayCount(r.count, pending[r.key]), 0);
+
   const api = {
-    createPending, isHit, displayCount, tap, takeBatch, confirmBatch, failBatch,
-    syncStatus, mergeRefresh, shouldAutoOpenNote, buildNoteEntry, appendLine, boxTotal,
+    BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus,
+    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteLines, boxTotal,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

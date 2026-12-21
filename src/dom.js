@@ -1,6 +1,7 @@
 /**
- * DOM wiring: renders rows from the <template>, handles taps, note drawers,
- * batching, retries and polling. All count/merge decisions go through BoxState.
+ * UI wiring: renders rows from the <template>, handles taps, note drawers,
+ * batched sends, retries and polling. Decisions about counts, merging and
+ * notes go through BoxState; this file only moves data to and from the DOM.
  */
 (function () {
   'use strict';
@@ -8,129 +9,117 @@
   const S = window.BoxState;
   const api = window.BoxApi;
 
-  const SEND_DELAY_MS = 400;   // group rapid taps into one request
+  const SEND_DELAY_MS = 400; // groups rapid taps into one request
   const RETRY_DELAY_MS = 4000;
   const POLL_MS = 12000;
-  const STORAGE_KEY = 'boxLogger.lastBox';
+  const LAST_BOX_KEY = 'boxLogger.lastBox';
+  const STATUS_TEXT = { idle: '', saving: 'Saving…', saved: 'Saved', retry: 'Not saved' };
 
+  const $ = (id) => document.getElementById(id);
   const ui = {
-    select: document.getElementById('box-select'),
-    total: document.getElementById('box-total'),
-    sync: document.getElementById('sync-button'),
-    title: document.getElementById('box-title'),
-    message: document.getElementById('app-message'),
-    list: document.getElementById('rows'),
-    template: document.getElementById('row-template'),
+    select: $('box-select'),
+    total: $('box-total'),
+    sync: $('sync-button'),
+    title: $('box-title'),
+    message: $('app-message'),
+    list: $('rows'),
+    template: $('row-template'),
   };
 
   const app = {
     box: null,
     rows: [],
-    rowEls: new Map(),
+    rowParts: new Map(), // key → cached elements for that row
     openNotes: new Set(),
-    pendingByBox: {},
-    failedByBox: {},
-    touched: new Set(),
+    stores: {},          // box → { pending, failed, touched }
     sendTimers: new Map(),
-    polling: false,
+    refreshing: false,
   };
 
   // ---- small helpers ----
 
-  const pendingFor = (box) => app.pendingByBox[box] || (app.pendingByBox[box] = {});
-  const failedFor = (box) => app.failedByBox[box] || (app.failedByBox[box] = {});
-  const entryFor = (box, key) => pendingFor(box)[key] || S.createPending();
+  /** Per-box sync state survives switching boxes while requests finish. */
+  const storeFor = (box) => app.stores[box] || (app.stores[box] = { pending: {}, failed: new Set(), touched: new Set() });
   const findRow = (key) => app.rows.find((r) => r.key === key);
-  const touchId = (box, key) => box + '::' + key;
+  const rowKeyOf = (el) => el.closest('.row').dataset.key;
+  const errorText = (err) => (err && err.message) || String(err || 'Something went wrong');
 
-  function storage(action, value) {
-    try {
-      if (action === 'get') return window.localStorage.getItem(STORAGE_KEY);
-      window.localStorage.setItem(STORAGE_KEY, value);
-    } catch (e) { /* storage unavailable: fine */ }
-    return null;
+  function setMessage(text, tone = 'error') {
+    ui.message.textContent = text || '';
+    ui.message.dataset.tone = tone;
   }
 
-  function showMessage(text) { ui.message.textContent = text || ''; }
-
-  function errorText(err) {
-    return (err && err.message) || String(err || 'Something went wrong');
-  }
+  const lastBox = {
+    get() { try { return localStorage.getItem(LAST_BOX_KEY); } catch (e) { return null; } },
+    set(name) { try { localStorage.setItem(LAST_BOX_KEY, name); } catch (e) { /* private mode: fine */ } },
+  };
 
   // ---- rendering ----
 
-  function render() {
-    app.rowEls.clear();
-    const frag = document.createDocumentFragment();
-    app.rows.forEach(function (row, i) {
-      const li = ui.template.content.firstElementChild.cloneNode(true);
-      li.dataset.key = row.key;
-      li.classList.toggle('is-hit', row.isHit);
-      li.querySelector('.row-category').textContent = row.category;
-      li.querySelector('.row-badge').hidden = !row.isHit;
-      li.querySelector('.tap-minus').setAttribute('aria-label', 'Remove one ' + row.category);
-      li.querySelector('.tap-plus').setAttribute('aria-label', 'Add one ' + row.category);
-      li.querySelector('.row-count').setAttribute('aria-label', row.category + ' count');
-      const form = li.querySelector('.note-form');
-      form.id = 'note-' + i;
-      form.setAttribute('aria-label', 'Note for ' + row.category);
-      const toggle = li.querySelector('.note-toggle');
-      toggle.setAttribute('aria-controls', form.id);
-      toggle.setAttribute('aria-label', 'Note for ' + row.category);
-      app.rowEls.set(row.key, li);
-      frag.appendChild(li);
-    });
-    ui.list.replaceChildren(frag);
-    app.rows.forEach((r) => updateRow(r.key));
-    updateTotal();
+  function buildRow(row, index) {
+    const li = ui.template.content.firstElementChild.cloneNode(true);
+    const q = (sel) => li.querySelector(sel);
+    const parts = {
+      li,
+      count: q('.row-count'),
+      status: q('.row-status'),
+      retry: q('.retry'),
+      toggle: q('.note-toggle'),
+      form: q('.note-form'),
+      lines: q('.note-lines'),
+    };
+    li.dataset.key = row.key;
+    li.classList.toggle('is-hit', row.isHit);
+    q('.row-category').textContent = row.category;
+    q('.row-badge').hidden = !row.isHit;
+    q('.tap-minus').setAttribute('aria-label', 'Remove one ' + row.category);
+    q('.tap-plus').setAttribute('aria-label', '+1 ' + row.category);
+    parts.count.setAttribute('aria-label', row.category + ' count');
+    parts.form.id = 'note-' + index;
+    parts.toggle.setAttribute('aria-controls', parts.form.id);
+    app.rowParts.set(row.key, parts);
+    return li;
   }
 
-  function noteLines(row) {
-    const ps = row.parallel ? row.parallel.split('\n') : [];
-    const ns = row.notes ? row.notes.split('\n') : [];
-    const lines = [];
-    for (let i = 0; i < Math.max(ps.length, ns.length); i++) {
-      const parts = [ps[i], ns[i]].filter((s) => s && s !== '—');
-      if (parts.length) lines.push(parts.join(' — '));
-    }
-    return lines;
+  function render() {
+    app.rowParts.clear();
+    ui.list.replaceChildren(...app.rows.map(buildRow));
+    updateAll();
   }
 
   function updateRow(key) {
-    const li = app.rowEls.get(key);
+    const parts = app.rowParts.get(key);
     const row = findRow(key);
-    if (!li || !row) return;
-    const entry = entryFor(app.box, key);
-    const failed = Boolean(failedFor(app.box)[key]);
+    if (!parts || !row) return;
+    const store = storeFor(app.box);
+    const entry = store.pending[key];
 
-    li.querySelector('.row-count').textContent = S.displayCount(row.count, entry);
+    parts.count.textContent = S.displayCount(row.count, entry);
 
-    const status = S.syncStatus(entry, failed);
-    const statusEl = li.querySelector('.row-status');
-    statusEl.dataset.status = status;
-    statusEl.textContent = status === 'saving' ? 'Saving…'
-      : status === 'retry' ? 'Not saved'
-      : app.touched.has(touchId(app.box, key)) ? 'Saved' : '';
-    li.querySelector('.retry').hidden = status !== 'retry';
+    const status = S.syncStatus(entry, { failed: store.failed.has(key), touched: store.touched.has(key) });
+    parts.status.dataset.status = status;
+    parts.status.textContent = STATUS_TEXT[status];
+    parts.retry.hidden = status !== 'retry';
 
-    const lines = noteLines(row);
-    const list = li.querySelector('.note-lines');
-    list.replaceChildren.apply(list, lines.map(function (text) {
-      const item = document.createElement('li');
-      item.textContent = text;
-      return item;
-    }));
-    list.hidden = lines.length === 0;
-    const toggle = li.querySelector('.note-toggle');
-    if (lines.length) toggle.dataset.count = lines.length; else delete toggle.dataset.count;
+    const lines = S.noteLines(row);
+    parts.lines.replaceChildren(...lines.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+    parts.lines.hidden = lines.length === 0;
+    if (lines.length) parts.toggle.dataset.count = lines.length;
+    else delete parts.toggle.dataset.count;
+    parts.toggle.setAttribute('aria-label', 'Notes for ' + row.category + (lines.length ? ', ' + lines.length + ' saved' : ''));
 
     const open = app.openNotes.has(key);
-    li.querySelector('.note-form').hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
+    parts.form.hidden = !open;
+    parts.toggle.setAttribute('aria-expanded', String(open));
   }
 
   function updateTotal() {
-    ui.total.textContent = S.boxTotal(app.rows, pendingFor(app.box));
+    ui.total.textContent = S.boxTotal(app.rows, storeFor(app.box).pending);
+  }
+
+  function updateAll() {
+    app.rows.forEach((r) => updateRow(r.key));
+    updateTotal();
   }
 
   // ---- counts: tap → queue → batched send ----
@@ -138,253 +127,244 @@
   function handleTap(key, delta) {
     const row = findRow(key);
     if (!row) return;
-    const box = app.box;
-    const pending = pendingFor(box);
-    const before = entryFor(box, key);
+    const store = storeFor(app.box);
+    const before = store.pending[key] || S.createPending();
     const after = S.tap(before, row.count, delta);
     if (after === before) return; // would go below zero
-    pending[key] = after;
-    app.touched.add(touchId(box, key));
+    store.pending[key] = after;
+    store.touched.add(key);
     updateRow(key);
     updateTotal();
-    scheduleSend(box, key, SEND_DELAY_MS);
-    if (S.shouldAutoOpenNote(row, delta)) openNote(key, true);
+    scheduleSend(app.box, key, SEND_DELAY_MS);
+    if (S.shouldAutoOpenNote(row, delta)) openNote(key);
   }
 
   function scheduleSend(box, key, delay) {
-    const id = touchId(box, key);
+    const id = box + '::' + key;
     clearTimeout(app.sendTimers.get(id));
-    app.sendTimers.set(id, setTimeout(function () { send(box, key); }, delay));
+    app.sendTimers.set(id, setTimeout(() => send(box, key), delay));
   }
 
   function send(box, key) {
-    const pending = pendingFor(box);
-    const batch = S.takeBatch(pending[key] || S.createPending());
+    const store = storeFor(box);
+    const batch = S.takeBatch(store.pending[key] || S.createPending());
     if (batch.delta === 0) return;
-    pending[key] = batch.entry;
-    delete failedFor(box)[key];
+    store.pending[key] = batch.entry;
+    store.failed.delete(key);
     if (box === app.box) updateRow(key);
 
-    api.applyDelta(box, key, batch.delta).then(function (res) {
-      const confirmed = S.confirmBatch(pending[key], res.count);
-      pending[key] = confirmed.entry;
-      setServerCount(box, key, confirmed.serverCount);
-      if (confirmed.entry.queued !== 0) scheduleSend(box, key, 0);
-    }).catch(function (err) {
-      pending[key] = S.failBatch(pending[key]);
-      failedFor(box)[key] = true;
-      if (box === app.box) {
+    api.applyDelta(box, key, batch.delta)
+      .then((res) => {
+        const confirmed = S.confirmBatch(store.pending[key], res.count);
+        store.pending[key] = confirmed.entry;
+        if (confirmed.entry.queued !== 0) scheduleSend(box, key, 0);
+        if (box !== app.box) return; // that box reloads fresh counts when reopened
+        const row = findRow(key);
+        if (row) row.count = confirmed.serverCount;
         updateRow(key);
-        showMessage('Couldn’t save: ' + errorText(err) + '. Retrying…');
-      }
-      scheduleSend(box, key, RETRY_DELAY_MS);
-    });
+        updateTotal();
+        if (!store.failed.size) setMessage('');
+      })
+      .catch((err) => {
+        store.pending[key] = S.failBatch(store.pending[key]);
+        store.failed.add(key);
+        scheduleSend(box, key, RETRY_DELAY_MS);
+        if (box !== app.box) return;
+        updateRow(key);
+        setMessage('Couldn’t save: ' + errorText(err) + '. Retrying…');
+      });
   }
 
-  function setServerCount(box, key, count) {
-    if (box !== app.box) return; // next load of that box reads fresh counts
-    const row = findRow(key);
-    if (row) row.count = count;
-    updateRow(key);
-    updateTotal();
-    if (!Object.keys(failedFor(box)).length) showMessage('');
+  function retryFailed() {
+    storeFor(app.box).failed.forEach((key) => scheduleSend(app.box, key, 0));
   }
 
   // ---- notes ----
 
-  function openNote(key, focus) {
+  function openNote(key) {
     app.openNotes.add(key);
     updateRow(key);
-    if (focus) {
-      const input = app.rowEls.get(key).querySelector('input[name="parallel"]');
-      input.focus({ preventScroll: false });
-    }
+    app.rowParts.get(key).form.elements.parallel.focus();
   }
 
-  function closeNote(key, returnFocus) {
+  function closeNote(key) {
     app.openNotes.delete(key);
     updateRow(key);
-    if (returnFocus) app.rowEls.get(key).querySelector('.note-toggle').focus();
+    app.rowParts.get(key).toggle.focus(); // keep keyboard/screen reader place
   }
 
   function cancelNote(key, form) {
     delete form.dataset.skipBlurSave;
     form.reset();
-    closeNote(key, true);
+    closeNote(key);
   }
 
+  /** Optimistically append the note, then confirm with the server. close: collapse the drawer. */
   function saveNote(key, form, close) {
     const row = findRow(key);
     const entry = S.buildNoteEntry(form.elements.parallel.value, form.elements.note.value);
-    if (!row || !entry) { if (close) closeNote(key, true); return; }
+    if (!row || !entry) {
+      if (close) closeNote(key);
+      return;
+    }
 
     const box = app.box;
     const previous = { parallel: row.parallel, notes: row.notes };
-    form.elements.parallel.value = '';
-    form.elements.note.value = '';
+    form.reset();
     row.parallel = S.appendLine(row.parallel, entry.parallel);
     row.notes = S.appendLine(row.notes, entry.note);
-    if (close) closeNote(key, true); else updateRow(key);
+    if (close) closeNote(key);
+    else updateRow(key);
 
-    api.appendNote(box, key, entry.parallel, entry.note).then(function (res) {
-      if (box !== app.box) return;
-      const r = findRow(key);
-      if (r) { r.parallel = res.parallel; r.notes = res.notes; }
-      app.touched.add(touchId(box, key));
-      updateRow(key);
-    }).catch(function (err) {
-      if (box !== app.box) return;
-      const r = findRow(key);
-      if (r) { r.parallel = previous.parallel; r.notes = previous.notes; }
-      // Put the text back so nothing typed is lost.
-      form.elements.parallel.value = entry.parallel === '—' ? '' : entry.parallel;
-      form.elements.note.value = entry.note === '—' ? '' : entry.note;
-      app.openNotes.add(key);
-      updateRow(key);
-      showMessage('Note not saved: ' + errorText(err) + '. Tap Save to try again.');
-    });
+    api.appendNote(box, key, entry.parallel, entry.note)
+      .then((res) => {
+        if (box !== app.box) return;
+        Object.assign(findRow(key) || {}, { parallel: res.parallel, notes: res.notes });
+        storeFor(box).touched.add(key);
+        updateRow(key);
+      })
+      .catch((err) => {
+        if (box !== app.box) return;
+        Object.assign(findRow(key) || {}, previous);
+        const inputs = S.noteInputs(entry); // put the text back so nothing typed is lost
+        form.elements.parallel.value = inputs.parallel;
+        form.elements.note.value = inputs.note;
+        app.openNotes.add(key);
+        updateRow(key);
+        setMessage('Note not saved: ' + errorText(err) + '. Tap Save to try again.');
+      });
   }
 
   // ---- loading and polling ----
 
   function loadBox(name) {
     app.box = name;
-    app.openNotes.clear();
     app.rows = [];
+    app.openNotes.clear();
     ui.list.replaceChildren();
     ui.title.textContent = '';
-    showMessage('Loading…');
-    storage('set', name);
-    return api.getBoxData(name).then(function (data) {
-      if (app.box !== name) return;
-      app.rows = data.rows;
-      ui.title.textContent = data.title;
-      document.title = data.title + ' · Box Opening Logger';
-      showMessage(data.rows.length ? '' : 'No rows found on this tab.');
-      render();
-    }).catch(function (err) {
-      if (app.box === name) showMessage('Couldn’t load this box: ' + errorText(err));
-    });
+    setMessage('Loading…', 'info');
+    lastBox.set(name);
+    return api.getBoxData(name)
+      .then((data) => {
+        if (app.box !== name) return;
+        app.rows = data.rows;
+        ui.title.textContent = data.title;
+        document.title = data.title + ' · Box Opening Logger';
+        setMessage(data.rows.length ? '' : 'No rows found on this tab.');
+        render();
+      })
+      .catch((err) => {
+        if (app.box === name) setMessage('Couldn’t load this box: ' + errorText(err));
+      });
   }
 
   function refresh() {
-    if (app.polling || !app.box) return Promise.resolve();
+    if (app.refreshing || !app.box) return;
     const box = app.box;
-    app.polling = true;
+    app.refreshing = true;
     ui.sync.setAttribute('aria-busy', 'true');
-    return api.getBoxData(box).then(function (data) {
-      if (app.box !== box) return;
-      const before = app.rows.map((r) => r.key).join('|');
-      app.rows = S.mergeRefresh(app.rows, data.rows, {
-        pending: pendingFor(box),
-        openNoteKeys: Array.from(app.openNotes),
+    api.getBoxData(box)
+      .then((data) => {
+        if (app.box !== box) return;
+        const keysBefore = app.rows.map((r) => r.key).join('|');
+        app.rows = S.mergeRefresh(app.rows, data.rows, {
+          pending: storeFor(box).pending,
+          openNoteKeys: [...app.openNotes],
+        });
+        if (app.rows.map((r) => r.key).join('|') === keysBefore) updateAll();
+        else render();
+      })
+      .catch(() => { /* quiet: the next poll tries again */ })
+      .finally(() => {
+        app.refreshing = false;
+        ui.sync.removeAttribute('aria-busy');
       });
-      if (app.rows.map((r) => r.key).join('|') !== before) {
-        render();
-      } else {
-        app.rows.forEach((r) => updateRow(r.key));
-        updateTotal();
-      }
-    }).catch(function () {
-      /* polling errors are quiet; the next poll tries again */
-    }).finally(function () {
-      app.polling = false;
-      ui.sync.removeAttribute('aria-busy');
-    });
-  }
-
-  function retryFailed() {
-    Object.keys(failedFor(app.box)).forEach((key) => scheduleSend(app.box, key, 0));
   }
 
   // ---- events ----
 
-  ui.list.addEventListener('click', function (event) {
-    const li = event.target.closest('.row');
-    if (!li) return;
-    const key = li.dataset.key;
-    const tapBtn = event.target.closest('.tap');
-    if (tapBtn) return handleTap(key, Number(tapBtn.dataset.delta));
-    if (event.target.closest('.note-toggle')) {
-      return app.openNotes.has(key) ? closeNote(key) : openNote(key, true);
-    }
-    if (event.target.closest('.retry')) return scheduleSend(app.box, key, 0);
-    if (event.target.closest('.note-cancel')) cancelNote(key, event.target.closest('.note-form'));
+  ui.list.addEventListener('click', (event) => {
+    const target = event.target;
+    if (!target.closest('.row')) return;
+    const key = rowKeyOf(target);
+    const tapButton = target.closest('.tap');
+    if (tapButton) handleTap(key, Number(tapButton.dataset.delta));
+    else if (target.closest('.note-toggle')) app.openNotes.has(key) ? closeNote(key) : openNote(key);
+    else if (target.closest('.retry')) scheduleSend(app.box, key, 0);
+    else if (target.closest('.note-cancel')) cancelNote(key, target.closest('.note-form'));
   });
 
-  // Tapping Cancel or Save blurs the input first (iOS gives no relatedTarget),
-  // so flag the form to skip the blur auto-save; the button's own action wins.
-  ui.list.addEventListener('pointerdown', function (event) {
-    const btn = event.target.closest('.note-cancel, .note-save');
-    if (btn) btn.form.dataset.skipBlurSave = 'true';
-  });
-
-  ui.list.addEventListener('submit', function (event) {
+  ui.list.addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.target;
     delete form.dataset.skipBlurSave;
-    saveNote(form.closest('.row').dataset.key, form, true);
+    saveNote(rowKeyOf(form), form, true);
   });
 
-  // Enter in Parallel moves to Note instead of submitting.
-  ui.list.addEventListener('keydown', function (event) {
-    const form = event.target.closest && event.target.closest('.note-form');
-    if (event.key === 'Escape' && form) {
-      form.dataset.skipBlurSave = 'true';
-      return cancelNote(form.closest('.row').dataset.key, form);
-    }
-    if (event.key === 'Enter' && event.target.name === 'parallel') {
-      event.preventDefault();
-      event.target.form.elements.note.focus();
+  ui.list.addEventListener('keydown', (event) => {
+    const form = event.target.form;
+    if (!form) return;
+    if (event.key === 'Escape') {
+      cancelNote(rowKeyOf(form), form);
+    } else if (event.key === 'Enter' && event.target.name === 'parallel') {
+      event.preventDefault(); // Enter in Parallel moves to Note instead of submitting
+      form.elements.note.focus();
     }
   });
 
-  // Auto-save when focus leaves the drawer.
-  ui.list.addEventListener('focusout', function (event) {
-    const form = event.target.closest('.note-form');
+  // Cancel/Save blur the input before their click (iOS reports no relatedTarget),
+  // so mark the form to skip that blur's auto-save and let the button decide.
+  ui.list.addEventListener('pointerdown', (event) => {
+    const button = event.target.closest('.note-cancel, .note-save');
+    if (button) button.form.dataset.skipBlurSave = 'true';
+  });
+
+  // Auto-save when focus leaves the drawer for anywhere else.
+  ui.list.addEventListener('focusout', (event) => {
+    const form = event.target.form;
     if (!form || form.contains(event.relatedTarget)) return;
-    if (form.dataset.skipBlurSave) { delete form.dataset.skipBlurSave; return; }
-    saveNote(form.closest('.row').dataset.key, form, false);
+    if (form.dataset.skipBlurSave) {
+      delete form.dataset.skipBlurSave;
+      return;
+    }
+    saveNote(rowKeyOf(form), form, false);
   });
 
-  ui.select.addEventListener('change', function () { loadBox(ui.select.value); });
+  ui.select.addEventListener('change', () => loadBox(ui.select.value));
 
-  ui.sync.addEventListener('click', function () {
+  ui.sync.addEventListener('click', () => {
     retryFailed();
     refresh();
   });
 
-  document.addEventListener('visibilitychange', function () {
+  document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') refresh();
   });
 
-  window.addEventListener('beforeunload', function (event) {
-    const unsaved = Object.values(app.pendingByBox).some(function (byKey) {
-      return Object.values(byKey).some((e) => e.queued !== 0 || e.inFlight !== 0);
-    });
-    if (unsaved) event.preventDefault();
+  window.addEventListener('beforeunload', (event) => {
+    const unsaved = Object.values(app.stores).some((store) =>
+      Object.values(store.pending).some((e) => e.queued !== 0 || e.inFlight !== 0));
+    if (!unsaved) return;
+    event.preventDefault();
+    event.returnValue = ''; // Safari still needs this
   });
 
-  setInterval(function () {
+  setInterval(() => {
     if (document.visibilityState === 'visible') refresh();
   }, POLL_MS);
 
   // ---- start ----
 
-  api.listBoxes().then(function (boxes) {
-    ui.select.replaceChildren.apply(ui.select, boxes.map(function (b) {
-      const opt = document.createElement('option');
-      opt.value = b.name;
-      opt.textContent = b.title;
-      return opt;
-    }));
-    ui.select.disabled = false;
-    if (!boxes.length) return showMessage('No set tabs found.');
-    const last = storage('get');
-    const start = boxes.some((b) => b.name === last) ? last : boxes[0].name;
-    ui.select.value = start;
-    loadBox(start);
-  }).catch(function (err) {
-    showMessage('Couldn’t reach the sheet: ' + errorText(err));
-  });
+  api.listBoxes()
+    .then((boxes) => {
+      ui.select.replaceChildren(...boxes.map((b) => new Option(b.title, b.name)));
+      ui.select.disabled = false;
+      if (!boxes.length) return setMessage('No set tabs found.');
+      const saved = lastBox.get();
+      const start = boxes.some((b) => b.name === saved) ? saved : boxes[0].name;
+      ui.select.value = start;
+      loadBox(start);
+    })
+    .catch((err) => setMessage('Couldn’t reach the sheet: ' + errorText(err)));
 })();

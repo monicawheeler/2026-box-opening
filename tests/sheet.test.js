@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseBoxRows, findRow, HEADER_ROW } = require('../src/sheet.js');
+const { parseBoxRows, findRow, isHeader, isHitType, column, HEADER_ROW } = require('../src/sheet.js');
 
 // values = getRange(B7:F<lastRow>).getValues()
 const values = [
@@ -36,4 +36,20 @@ test('findRow: locates a row by key, not by position', () => {
   const rows = parseBoxRows(values);
   assert.equal(findRow(rows, 'blueprints').rowNumber, HEADER_ROW + 3);
   assert.equal(findRow(rows, 'missing'), null);
+});
+
+test('isHeader: recognizes the set-tab header cell', () => {
+  assert.equal(isHeader(' Category / Set '), true);
+  assert.equal(isHeader('Summary'), false);
+});
+
+test('isHitType: Type "Hit", case and whitespace insensitive', () => {
+  assert.equal(isHitType(' hit '), true);
+  assert.equal(isHitType('Insert'), false);
+  assert.equal(isHitType(''), false);
+});
+
+test('column: sheet column numbers come from one definition (B..F)', () => {
+  assert.deepEqual(['category', 'type', 'count', 'parallel', 'notes'].map(column), [2, 3, 4, 5, 6]);
+  assert.throws(() => column('nope'), /Unknown column/);
 });

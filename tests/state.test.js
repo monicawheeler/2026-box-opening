@@ -4,13 +4,6 @@ const S = require('../src/state.js');
 
 const emptyEntry = () => S.createPending();
 
-test('isHit: Type "Hit" is a hit, case and whitespace insensitive', () => {
-  assert.equal(S.isHit({ type: 'Hit' }), true);
-  assert.equal(S.isHit({ type: ' hit ' }), true);
-  assert.equal(S.isHit({ type: 'Insert' }), false);
-  assert.equal(S.isHit({ type: '' }), false);
-});
-
 test('tap: +1 queues a delta and shows immediately (optimistic)', () => {
   const e = S.tap(emptyEntry(), 0, 1);
   assert.equal(e.queued, 1);
@@ -60,11 +53,12 @@ test('failBatch: returns in-flight taps to the queue for retry', () => {
   assert.deepEqual(S.failBatch(e), { queued: 3, inFlight: 0 });
 });
 
-test('syncStatus: idle, saving, or retry', () => {
-  assert.equal(S.syncStatus(emptyEntry(), false), 'saved');
-  assert.equal(S.syncStatus({ queued: 1, inFlight: 0 }, false), 'saving');
-  assert.equal(S.syncStatus({ queued: 0, inFlight: 2 }, false), 'saving');
-  assert.equal(S.syncStatus({ queued: 2, inFlight: 0 }, true), 'retry');
+test('syncStatus: idle until touched, then saving, saved, or retry', () => {
+  assert.equal(S.syncStatus(emptyEntry(), { failed: false, touched: false }), 'idle');
+  assert.equal(S.syncStatus(emptyEntry(), { failed: false, touched: true }), 'saved');
+  assert.equal(S.syncStatus({ queued: 1, inFlight: 0 }, { failed: false, touched: true }), 'saving');
+  assert.equal(S.syncStatus({ queued: 0, inFlight: 2 }, { failed: true, touched: true }), 'saving');
+  assert.equal(S.syncStatus({ queued: 2, inFlight: 0 }, { failed: true, touched: true }), 'retry');
 });
 
 const local = [
@@ -118,8 +112,20 @@ test('shouldAutoOpenNote: only on +1 for Hit rows', () => {
 
 test('buildNoteEntry: trims, fills a blank side with an em dash, null when both blank', () => {
   assert.deepEqual(S.buildNoteEntry(' Red /5 ', ' Kyle Hickman sketch '), { parallel: 'Red /5', note: 'Kyle Hickman sketch' });
-  assert.deepEqual(S.buildNoteEntry('', 'Mark Hamill auto'), { parallel: '—', note: 'Mark Hamill auto' });
+  assert.deepEqual(S.buildNoteEntry('', 'Mark Hamill auto'), { parallel: S.BLANK, note: 'Mark Hamill auto' });
   assert.equal(S.buildNoteEntry('  ', ''), null);
+});
+
+test('noteInputs: turns a saved entry back into input values (placeholder → empty)', () => {
+  assert.deepEqual(S.noteInputs({ parallel: S.BLANK, note: 'Mark Hamill auto' }), { parallel: '', note: 'Mark Hamill auto' });
+  assert.deepEqual(S.noteInputs({ parallel: 'Red /5', note: S.BLANK }), { parallel: 'Red /5', note: '' });
+});
+
+test('noteLines: pairs Parallel and Notes lines for display, skipping placeholders', () => {
+  assert.deepEqual(S.noteLines({ parallel: 'Red /5\n—\nGold', notes: 'Kyle sketch\nHamill auto\n—' }),
+    ['Red /5 — Kyle sketch', 'Hamill auto', 'Gold']);
+  assert.deepEqual(S.noteLines({ parallel: '', notes: 'Base card total: 100' }), ['Base card total: 100']);
+  assert.deepEqual(S.noteLines({ parallel: '', notes: '' }), []);
 });
 
 test('appendLine: appends on a new line, never overwrites', () => {

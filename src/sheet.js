@@ -1,50 +1,72 @@
 /**
- * Pure parsing of a set tab's values. Shared by Apps Script (copied in as
- * sheet.gs) and Node tests.
+ * The sheet contract, in one place. Pure: shared by Apps Script (pushed as a
+ * server file) and Node tests.
  *
- * Tab layout: title in B2, summary in B4:F5, header in row 7 (B:F),
- * data rows from row 8 until "Total Pulls" or a blank row.
- * Input is getRange('B7:F' + lastRow).getValues().
+ * Set tab layout: title in B2, header in B7:F7, data rows from row 8 until
+ * "Total Pulls" or a blank row. parseBoxRows takes
+ * getRange(HEADER_ROW, column('category'), n, WIDTH).getValues().
  */
 (function (root) {
   'use strict';
 
+  /**
+   * @typedef {Object} Row
+   * @property {number} rowNumber  1-based sheet row
+   * @property {string} key        normalized category, used to find the row
+   * @property {string} category
+   * @property {string} type       "Base" | "Hit" | "Insert" | …
+   * @property {number} count
+   * @property {string} parallel   newline-separated
+   * @property {string} notes      newline-separated, paired with parallel
+   * @property {boolean} isHit
+   */
+
   const HEADER_ROW = 7;
+  const TITLE_CELL = 'B2';
+  const FIRST_COLUMN = 2; // B
+  const COLUMNS = ['category', 'type', 'count', 'parallel', 'notes']; // B..F
+  const WIDTH = COLUMNS.length;
   const HEADER_LABEL = 'category / set';
   const TOTAL_LABEL = 'total pulls';
 
-  function toKey(category) {
-    return String(category || '').trim().toLowerCase();
+  const toKey = (value) => String(value == null ? '' : value).trim().toLowerCase();
+  const isHeader = (cell) => toKey(cell) === HEADER_LABEL;
+  const isHitType = (type) => toKey(type) === 'hit';
+
+  /** 1-based sheet column for a field name. */
+  function column(name) {
+    const i = COLUMNS.indexOf(name);
+    if (i < 0) throw new Error('Unknown column: ' + name);
+    return FIRST_COLUMN + i;
   }
 
+  /** @returns {Row[] | null} null when the values don't start with the header */
   function parseBoxRows(values) {
-    if (!values || !values.length || toKey(values[0][0]) !== HEADER_LABEL) return null;
+    if (!values || !values.length || !isHeader(values[0][0])) return null;
     const rows = [];
     for (let i = 1; i < values.length; i++) {
-      const v = values[i];
-      const key = toKey(v[0]);
+      const [category, type, count, parallel, notes] = values[i];
+      const key = toKey(category);
       if (!key || key === TOTAL_LABEL) break;
-      const type = String(v[1] || '').trim();
       rows.push({
         rowNumber: HEADER_ROW + i,
-        key: key,
-        category: String(v[0]).trim(),
-        type: type,
-        count: Number(v[2]) || 0,
-        parallel: String(v[3] || ''),
-        notes: String(v[4] || ''),
-        isHit: type.toLowerCase() === 'hit',
+        key,
+        category: String(category).trim(),
+        type: String(type || '').trim(),
+        count: Number(count) || 0,
+        parallel: String(parallel || ''),
+        notes: String(notes || ''),
+        isHit: isHitType(type),
       });
     }
     return rows;
   }
 
-  function findRow(rows, key) {
-    return rows.find(function (r) { return r.key === key; }) || null;
-  }
+  /** @returns {Row | null} */
+  const findRow = (rows, key) => rows.find((r) => r.key === toKey(key)) || null;
 
-  const api = { HEADER_ROW, toKey, parseBoxRows, findRow };
+  const api = { HEADER_ROW, TITLE_CELL, WIDTH, column, toKey, isHeader, isHitType, parseBoxRows, findRow };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else Object.assign(root, { BoxSheet: api });
+  else root.BoxSheet = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
