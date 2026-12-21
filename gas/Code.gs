@@ -13,16 +13,38 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
 
-/** Set tabs only: tabs whose header cell matches the sheet contract. */
+/** Set tabs only, one read per tab. */
 function listBoxes() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheets()
-    .filter((sheet) => BoxSheet.isHeader(sheet.getRange(BoxSheet.HEADER_ROW, BoxSheet.column('category')).getValue()))
-    .map((sheet) => ({ name: sheet.getName(), title: title_(sheet) }));
+    .map((sheet) => ({ name: sheet.getName(), summary: summary_(sheet) }))
+    .filter(({ summary }) => summary.isSetTab)
+    .map(({ name, summary }) => ({ name, title: summary.title || name, status: summary.status }));
 }
 
 function getBoxData(sheetName) {
   const sheet = sheet_(sheetName);
-  return { name: sheetName, title: title_(sheet), rows: readRows_(sheet) };
+  const summary = summary_(sheet);
+  const statusCell = sheet.getRange(BoxSheet.STATUS_CELL);
+  return {
+    name: sheetName,
+    title: summary.title || sheetName,
+    status: summary.status,
+    statusOptions: statusOptions_(statusCell),
+    statusEditable: !statusCell.getFormula(),
+    rows: readRows_(sheet),
+  };
+}
+
+/** Set Box Status to one of the cell's own dropdown choices. Won't overwrite a formula. */
+function setBoxStatus(sheetName, status) {
+  return withLock_(() => {
+    const cell = sheet_(sheetName).getRange(BoxSheet.STATUS_CELL);
+    if (cell.getFormula()) throw new Error('Box Status is set by a formula in the sheet');
+    const match = statusOptions_(cell).find((option) => BoxSheet.toKey(option) === BoxSheet.toKey(status));
+    if (!match) throw new Error('Unknown status: ' + status);
+    cell.setValue(match);
+    return { status: match };
+  });
 }
 
 /** Add delta to a row's count; never below zero. Returns the new count. */
@@ -70,8 +92,19 @@ function sheet_(sheetName) {
   return sheet;
 }
 
-function title_(sheet) {
-  return sheet.getRange(BoxSheet.TITLE_CELL).getDisplayValue() || sheet.getName();
+function summary_(sheet) {
+  return BoxSheet.parseSummary(sheet.getRange(BoxSheet.SUMMARY_RANGE).getDisplayValues());
+}
+
+/** The status cell's dropdown choices (list or range), else the defaults. */
+function statusOptions_(cell) {
+  const rule = cell.getDataValidation();
+  const Criteria = SpreadsheetApp.DataValidationCriteria;
+  let options = [];
+  if (rule && rule.getCriteriaType() === Criteria.VALUE_IN_LIST) options = rule.getCriteriaValues()[0] || [];
+  if (rule && rule.getCriteriaType() === Criteria.VALUE_IN_RANGE) options = [].concat(...rule.getCriteriaValues()[0].getDisplayValues());
+  options = options.map(String).filter((o) => o.trim());
+  return options.length ? options : BoxSheet.DEFAULT_STATUSES.slice();
 }
 
 function readRows_(sheet) {

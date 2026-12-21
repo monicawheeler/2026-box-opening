@@ -11,6 +11,7 @@
 
   const makeBox = (title, baseTotal, categories) => ({
     title,
+    status: 'Unopened',
     rows: ['Base Set', 'Sketch cards', 'Autographs', ...categories].map((category, i) => {
       const type = i === 0 ? 'Base' : i <= 2 ? 'Hit' : 'Insert';
       return {
@@ -34,8 +35,15 @@
   };
 
   const server = {
-    listBoxes: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title })),
-    getBoxData: (name) => ({ name, title: boxes[name].title, rows: copy(boxes[name].rows) }),
+    listBoxes: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title, status: boxes[name].status })),
+    getBoxData: (name) => ({
+      name, title: boxes[name].title, status: boxes[name].status,
+      statusOptions: ['Unopened', 'Opened', 'Done'], statusEditable: true, rows: copy(boxes[name].rows),
+    }),
+    setBoxStatus: (name, status) => {
+      boxes[name].status = status;
+      return { status };
+    },
     applyDelta: (name, key, delta) => {
       const row = findRow(name, key);
       row.count = Math.max(0, row.count + delta);

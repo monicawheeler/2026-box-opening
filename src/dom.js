@@ -12,6 +12,7 @@
   const SEND_DELAY_MS = 400; // groups rapid taps into one request
   const RETRY_DELAY_MS = 4000;
   const POLL_MS = 12000;
+  const SAVED_VISIBLE_MS = 2000; // "Saved" shows briefly, then fades
   const LAST_BOX_KEY = 'boxLogger.lastBox';
   const STATUS_TEXT = { idle: '', saving: 'Saving…', saved: 'Saved', retry: 'Not saved' };
 
@@ -24,14 +25,21 @@
     message: $('app-message'),
     list: $('rows'),
     template: $('row-template'),
+    statusBadge: $('box-status-badge'),
+    statusField: $('box-status'),
+    statusOptions: $('box-status-options'),
+    statusReadonly: $('box-status-readonly'),
   };
 
   const app = {
     box: null,
+    boxes: [],           // [{ name, title, status }] for the dropdown
+    meta: null,          // { status, statusOptions, statusEditable } for the open box
+    statusSaving: false,
     rows: [],
     rowParts: new Map(), // key → cached elements for that row
     openNotes: new Set(),
-    stores: {},          // box → { pending, failed, touched }
+    stores: {},          // box → { pending, failed, savedAt }
     sendTimers: new Map(),
     refreshing: false,
   };
@@ -39,7 +47,7 @@
   // ---- small helpers ----
 
   /** Per-box sync state survives switching boxes while requests finish. */
-  const storeFor = (box) => app.stores[box] || (app.stores[box] = { pending: {}, failed: new Set(), touched: new Set() });
+  const storeFor = (box) => app.stores[box] || (app.stores[box] = { pending: {}, failed: new Set(), savedAt: {} });
   const findRow = (key) => app.rows.find((r) => r.key === key);
   const rowKeyOf = (el) => el.closest('.row').dataset.key;
   const errorText = (err) => (err && err.message) || String(err || 'Something went wrong');
@@ -63,8 +71,8 @@
       li,
       count: q('.row-count'),
       status: q('.row-status'),
-      retry: q('.retry'),
       toggle: q('.note-toggle'),
+      noteCount: q('.note-count'),
       form: q('.note-form'),
       lines: q('.note-lines'),
     };
@@ -96,16 +104,18 @@
 
     parts.count.textContent = S.displayCount(row.count, entry);
 
-    const status = S.syncStatus(entry, { failed: store.failed.has(key), touched: store.touched.has(key) });
+    const status = S.syncStatus(entry, {
+      failed: store.failed.has(key),
+      recentlySaved: S.isRecent(store.savedAt[key], Date.now(), SAVED_VISIBLE_MS),
+    });
     parts.status.dataset.status = status;
-    parts.status.textContent = STATUS_TEXT[status];
-    parts.retry.hidden = status !== 'retry';
+    if (status !== 'idle') parts.status.textContent = STATUS_TEXT[status]; // idle keeps the text so it can fade
 
     const lines = S.noteLines(row);
     parts.lines.replaceChildren(...lines.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
     parts.lines.hidden = lines.length === 0;
-    if (lines.length) parts.toggle.dataset.count = lines.length;
-    else delete parts.toggle.dataset.count;
+    parts.noteCount.textContent = lines.length;
+    parts.noteCount.hidden = lines.length === 0;
     parts.toggle.setAttribute('aria-label', 'Notes for ' + row.category + (lines.length ? ', ' + lines.length + ' saved' : ''));
 
     const open = app.openNotes.has(key);
@@ -122,6 +132,79 @@
     updateTotal();
   }
 
+  /** Show "Saved" for a moment, then let it fade. */
+  function markSaved(box, key) {
+    storeFor(box).savedAt[key] = Date.now();
+    if (box === app.box) updateRow(key);
+    setTimeout(() => { if (box === app.box) updateRow(key); }, SAVED_VISIBLE_MS + 50);
+  }
+
+  // ---- box list and status ----
+
+  const boxLabel = (b) => b.name + (S.isDoneStatus(b.status) ? ' ✓' : '');
+
+  function renderBoxList() {
+    ui.select.replaceChildren(...app.boxes.map((b) => new Option(boxLabel(b), b.name)));
+    if (app.box) ui.select.value = app.box;
+  }
+
+  function renderStatus() {
+    const meta = app.meta;
+    ui.statusField.hidden = !meta;
+    ui.statusBadge.hidden = !meta || !meta.status;
+    if (!meta) return;
+
+    ui.statusBadge.textContent = meta.status;
+    ui.statusBadge.dataset.done = String(S.isDoneStatus(meta.status));
+
+    const listed = app.boxes.find((b) => b.name === app.box);
+    if (listed && listed.status !== meta.status) {
+      listed.status = meta.status;
+      renderBoxList();
+    }
+
+    ui.statusOptions.hidden = !meta.statusEditable;
+    ui.statusReadonly.hidden = meta.statusEditable;
+    if (!meta.statusEditable) {
+      ui.statusReadonly.textContent = (meta.status || 'No status') + ' — set by a formula in the sheet.';
+      return;
+    }
+    const current = meta.status;
+    const existing = [...ui.statusOptions.querySelectorAll('input')].map((i) => i.value).join('|');
+    if (existing !== meta.statusOptions.join('|')) {
+      ui.statusOptions.replaceChildren(...meta.statusOptions.map((option) => {
+        const label = document.createElement('label');
+        const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'box-status', value: option });
+        label.append(input, option);
+        return label;
+      }));
+    }
+    ui.statusOptions.querySelectorAll('input').forEach((input) => {
+      input.checked = input.value === current;
+    });
+  }
+
+  function setBoxStatus(status) {
+    const box = app.box;
+    const previous = app.meta.status;
+    app.meta.status = status;
+    app.statusSaving = true;
+    renderStatus();
+    api.setBoxStatus(box, status)
+      .then((res) => {
+        if (box !== app.box) return;
+        app.meta.status = res.status;
+        renderStatus();
+      })
+      .catch((err) => {
+        if (box !== app.box) return;
+        app.meta.status = previous;
+        renderStatus();
+        setMessage('Couldn’t update box status: ' + errorText(err));
+      })
+      .finally(() => { app.statusSaving = false; });
+  }
+
   // ---- counts: tap → queue → batched send ----
 
   function handleTap(key, delta) {
@@ -132,7 +215,6 @@
     const after = S.tap(before, row.count, delta);
     if (after === before) return; // would go below zero
     store.pending[key] = after;
-    store.touched.add(key);
     updateRow(key);
     updateTotal();
     scheduleSend(app.box, key, SEND_DELAY_MS);
@@ -161,7 +243,8 @@
         if (box !== app.box) return; // that box reloads fresh counts when reopened
         const row = findRow(key);
         if (row) row.count = confirmed.serverCount;
-        updateRow(key);
+        if (confirmed.entry.queued === 0) markSaved(box, key);
+        else updateRow(key);
         updateTotal();
         if (!store.failed.size) setMessage('');
       })
@@ -220,8 +303,7 @@
       .then((res) => {
         if (box !== app.box) return;
         Object.assign(findRow(key) || {}, { parallel: res.parallel, notes: res.notes });
-        storeFor(box).touched.add(key);
-        updateRow(key);
+        markSaved(box, key);
       })
       .catch((err) => {
         if (box !== app.box) return;
@@ -240,7 +322,9 @@
   function loadBox(name) {
     app.box = name;
     app.rows = [];
+    app.meta = null;
     app.openNotes.clear();
+    renderStatus();
     ui.list.replaceChildren();
     ui.title.textContent = '';
     setMessage('Loading…', 'info');
@@ -249,10 +333,12 @@
       .then((data) => {
         if (app.box !== name) return;
         app.rows = data.rows;
+        app.meta = { status: data.status, statusOptions: data.statusOptions, statusEditable: data.statusEditable };
         ui.title.textContent = data.title;
         document.title = data.title + ' · Box Opening Logger';
         setMessage(data.rows.length ? '' : 'No rows found on this tab.');
         render();
+        renderStatus();
       })
       .catch((err) => {
         if (app.box === name) setMessage('Couldn’t load this box: ' + errorText(err));
@@ -274,6 +360,10 @@
         });
         if (app.rows.map((r) => r.key).join('|') === keysBefore) updateAll();
         else render();
+        if (app.meta && !app.statusSaving) {
+          app.meta = { status: data.status, statusOptions: data.statusOptions, statusEditable: data.statusEditable };
+          renderStatus();
+        }
       })
       .catch(() => { /* quiet: the next poll tries again */ })
       .finally(() => {
@@ -291,7 +381,6 @@
     const tapButton = target.closest('.tap');
     if (tapButton) handleTap(key, Number(tapButton.dataset.delta));
     else if (target.closest('.note-toggle')) app.openNotes.has(key) ? closeNote(key) : openNote(key);
-    else if (target.closest('.retry')) scheduleSend(app.box, key, 0);
     else if (target.closest('.note-cancel')) cancelNote(key, target.closest('.note-form'));
   });
 
@@ -333,6 +422,8 @@
 
   ui.select.addEventListener('change', () => loadBox(ui.select.value));
 
+  ui.statusOptions.addEventListener('change', (event) => setBoxStatus(event.target.value));
+
   ui.sync.addEventListener('click', () => {
     retryFailed();
     refresh();
@@ -358,12 +449,13 @@
 
   api.listBoxes()
     .then((boxes) => {
-      ui.select.replaceChildren(...boxes.map((b) => new Option(b.title, b.name)));
+      app.boxes = boxes;
       ui.select.disabled = false;
       if (!boxes.length) return setMessage('No set tabs found.');
       const saved = lastBox.get();
       const start = boxes.some((b) => b.name === saved) ? saved : boxes[0].name;
-      ui.select.value = start;
+      app.box = start;
+      renderBoxList();
       loadBox(start);
     })
     .catch((err) => setMessage('Couldn’t reach the sheet: ' + errorText(err)));

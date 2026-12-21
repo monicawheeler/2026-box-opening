@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseBoxRows, findRow, isHeader, isHitType, column, HEADER_ROW } = require('../src/sheet.js');
+const { parseBoxRows, parseSummary, findRow, isHeader, isHitType, column, HEADER_ROW } = require('../src/sheet.js');
 
 // values = getRange(B7:F<lastRow>).getValues()
 const values = [
@@ -52,4 +52,18 @@ test('isHitType: Type "Hit", case and whitespace insensitive', () => {
 test('column: sheet column numbers come from one definition (B..F)', () => {
   assert.deepEqual(['category', 'type', 'count', 'parallel', 'notes'].map(column), [2, 3, 4, 5, 6]);
   assert.throws(() => column('nope'), /Unknown column/);
+});
+
+test('parseSummary: title, box status and set-tab check from B2:F7 in one read', () => {
+  const summary = [
+    ['2017 Topps Star Wars: The Last Jedi', '', '', '', ''],
+    ['', '', '', '', ''],
+    ['Base Card Total', 'Category Count', 'Total Cards Pulled', 'Hits (Sketch / Auto)', 'Box Status'],
+    ['100', '10', '0', '0', 'Unopened'],
+    ['', '', '', '', ''],
+    ['Category / Set', 'Type', 'Pulls / Count', 'Parallel / Variant', 'Notes'],
+  ];
+  assert.deepEqual(parseSummary(summary), { title: '2017 Topps Star Wars: The Last Jedi', status: 'Unopened', isSetTab: true });
+  summary[5][0] = 'Something else';
+  assert.equal(parseSummary(summary).isSetTab, false);
 });

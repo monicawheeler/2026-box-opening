@@ -13,29 +13,37 @@
     <select id="box-select" class="box-select" disabled>
       <option>Loading…</option>
     </select>
-    <p class="box-total"><span class="visually-hidden">Total pulls: </span><span id="box-total">0</span></p>
+    <p class="box-total"><span class="box-total-label">Total<span class="visually-hidden"> pulls</span></span> <span id="box-total">0</span></p>
     <button type="button" id="sync-button" class="sync-button">Sync</button>
   </header>
 
   <main>
-    <h1 id="box-title" class="box-title"></h1>
+    <h1 class="box-title"><span id="box-title"></span> <span id="box-status-badge" class="status-badge" hidden></span></h1>
     <p id="app-message" class="app-message" role="status"></p>
     <ul id="rows" class="rows" aria-labelledby="box-title"></ul>
+
+    <fieldset id="box-status" class="box-status" hidden>
+      <legend>Box status</legend>
+      <div id="box-status-options" class="box-status-options"></div>
+      <p id="box-status-readonly" class="box-status-readonly" hidden></p>
+    </fieldset>
   </main>
 
   <template id="row-template">
     <li class="row">
-      <div class="row-main">
+      <div class="row-label">
         <h2 class="row-name"><span class="row-category"></span> <span class="row-badge" hidden>Hit</span></h2>
-        <p class="row-meta">
-          <button type="button" class="note-toggle" aria-expanded="false">Note</button>
-          <span class="row-status"></span>
-          <button type="button" class="retry" hidden>Retry</button>
-        </p>
+        <button type="button" class="note-toggle" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>
+          <span class="note-count" aria-hidden="true" hidden></span>
+        </button>
       </div>
       <div class="row-counter">
         <button type="button" class="tap tap-minus" data-delta="-1"><span aria-hidden="true">−</span></button>
-        <output class="row-count">0</output>
+        <div class="row-tally">
+          <output class="row-count">0</output>
+          <span class="row-status" data-status="idle"></span>
+        </div>
         <button type="button" class="tap tap-plus" data-delta="1"><span aria-hidden="true">+1</span></button>
       </div>
       <form class="note-form" hidden>

@@ -53,12 +53,25 @@ test('failBatch: returns in-flight taps to the queue for retry', () => {
   assert.deepEqual(S.failBatch(e), { queued: 3, inFlight: 0 });
 });
 
-test('syncStatus: idle until touched, then saving, saved, or retry', () => {
-  assert.equal(S.syncStatus(emptyEntry(), { failed: false, touched: false }), 'idle');
-  assert.equal(S.syncStatus(emptyEntry(), { failed: false, touched: true }), 'saved');
-  assert.equal(S.syncStatus({ queued: 1, inFlight: 0 }, { failed: false, touched: true }), 'saving');
-  assert.equal(S.syncStatus({ queued: 0, inFlight: 2 }, { failed: true, touched: true }), 'saving');
-  assert.equal(S.syncStatus({ queued: 2, inFlight: 0 }, { failed: true, touched: true }), 'retry');
+test('syncStatus: idle, saving, briefly saved, or retry', () => {
+  assert.equal(S.syncStatus(emptyEntry(), {}), 'idle');
+  assert.equal(S.syncStatus(emptyEntry(), { recentlySaved: true }), 'saved');
+  assert.equal(S.syncStatus({ queued: 1, inFlight: 0 }, { recentlySaved: true }), 'saving');
+  assert.equal(S.syncStatus({ queued: 0, inFlight: 2 }, { failed: true }), 'saving');
+  assert.equal(S.syncStatus({ queued: 2, inFlight: 0 }, { failed: true }), 'retry');
+});
+
+test('isRecent: true only within the window', () => {
+  assert.equal(S.isRecent(1000, 2500, 2000), true);
+  assert.equal(S.isRecent(1000, 3500, 2000), false);
+  assert.equal(S.isRecent(undefined, 3500, 2000), false);
+});
+
+test('isDoneStatus: recognizes finished box statuses', () => {
+  assert.equal(S.isDoneStatus('Done'), true);
+  assert.equal(S.isDoneStatus(' complete '), true);
+  assert.equal(S.isDoneStatus('Opened'), false);
+  assert.equal(S.isDoneStatus(''), false);
 });
 
 const local = [
@@ -124,7 +137,8 @@ test('noteInputs: turns a saved entry back into input values (placeholder → em
 test('noteLines: pairs Parallel and Notes lines for display, skipping placeholders', () => {
   assert.deepEqual(S.noteLines({ parallel: 'Red /5\n—\nGold', notes: 'Kyle sketch\nHamill auto\n—' }),
     ['Red /5 — Kyle sketch', 'Hamill auto', 'Gold']);
-  assert.deepEqual(S.noteLines({ parallel: '', notes: 'Base card total: 100' }), ['Base card total: 100']);
+  assert.deepEqual(S.noteLines({ parallel: '', notes: 'Base card total: 100' }), [], 'sheet reference text is not a pull note');
+  assert.deepEqual(S.noteLines({ parallel: '\nGold', notes: 'Base card total: 110\nBase gold' }), ['Gold — Base gold']);
   assert.deepEqual(S.noteLines({ parallel: '', notes: '' }), []);
 });
 

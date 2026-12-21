@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
 
-  const CALLS = ['listBoxes', 'getBoxData', 'applyDelta', 'appendNote'];
+  const CALLS = ['listBoxes', 'getBoxData', 'applyDelta', 'appendNote', 'setBoxStatus'];
 
   function createApi(getRunner) {
     return Object.fromEntries(CALLS.map((name) => [

@@ -13,6 +13,11 @@
   /** Placeholder for the empty side of a note, so Parallel and Notes lines stay paired. */
   const BLANK = '—';
 
+  /** Reference text the sheet keeps in Notes (e.g. "Base card total: 100"); not a pull note. */
+  const REFERENCE_NOTE = /^base card total:/i;
+
+  const DONE_STATUS = /^(done|complete|completed|finished)$/i;
+
   const createPending = () => ({ queued: 0, inFlight: 0 });
 
   const displayCount = (serverCount, entry = createPending()) => serverCount + entry.queued + entry.inFlight;
@@ -35,11 +40,15 @@
   /** The request failed: put its taps back in the queue for the next send. */
   const failBatch = (entry) => ({ queued: entry.queued + entry.inFlight, inFlight: 0 });
 
-  /** @returns {'idle' | 'saving' | 'saved' | 'retry'} */
-  function syncStatus(entry = createPending(), { failed = false, touched = false } = {}) {
-    if (entry.queued === 0 && entry.inFlight === 0) return touched ? 'saved' : 'idle';
+  /** @returns {'idle' | 'saving' | 'saved' | 'retry'} 'saved' shows only right after a save. */
+  function syncStatus(entry = createPending(), { failed = false, recentlySaved = false } = {}) {
+    if (entry.queued === 0 && entry.inFlight === 0) return recentlySaved ? 'saved' : 'idle';
     return failed && entry.inFlight === 0 ? 'retry' : 'saving';
   }
+
+  const isRecent = (time, now, windowMs) => time !== undefined && now - time < windowMs;
+
+  const isDoneStatus = (status) => DONE_STATUS.test(String(status || '').trim());
 
   /**
    * Merge a polling refresh into local rows. The server wins, except:
@@ -90,6 +99,7 @@
     const ns = notes ? notes.split('\n') : [];
     const lines = [];
     for (let i = 0; i < Math.max(ps.length, ns.length); i++) {
+      if (REFERENCE_NOTE.test(ns[i] || '')) continue;
       const parts = [ps[i], ns[i]].filter((s) => s && s !== BLANK);
       if (parts.length) lines.push(parts.join(' — '));
     }
@@ -99,7 +109,7 @@
   const boxTotal = (rows, pending = {}) => rows.reduce((sum, r) => sum + displayCount(r.count, pending[r.key]), 0);
 
   const api = {
-    BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus,
+    BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus, isRecent, isDoneStatus,
     mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteLines, boxTotal,
   };
 
