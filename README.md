@@ -26,9 +26,17 @@ npm run push     # test, build dist/, clasp push
 npm run deploy   # push, then update the existing web app deployment
 ```
 
+## Setup
+
+Copy `.clasp.example.json` to `.clasp.json` and add your script ID. `.clasp.json` and `.deployment-id` are git-ignored.
+
+## Access
+
+The app runs as whoever opens it, so only people with edit access to the spreadsheet can change it. Sharing the sheet is the access control.
+
 ## First deployment (once)
 
 1. `npm run push`
-2. `clasp open-script`, then Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone with Google account. Authorize when asked.
+2. `clasp open-script`, then Deploy → New deployment → Web app. Execute as: User accessing the web app. Who has access: Anyone with Google account. Authorize when asked.
 3. Copy the Deployment ID: `echo "<id>" > .deployment-id`
 4. After that, `npm run deploy` updates the same URL.
