@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseBoxRows, parseSummary, findRow, isHeader, isHitType, column, HEADER_ROW } = require('../src/sheet.js');
+const { parseBoxRows, parseSummary, findRow, isHeader, isHitType, column, usesDoneCheckbox, STATUS_FORMULA, HEADER_ROW } = require('../src/sheet.js');
 
 // values = getRange(B7:F<lastRow>).getValues()
 const values = [
@@ -54,16 +54,25 @@ test('column: sheet column numbers come from one definition (B..F)', () => {
   assert.throws(() => column('nope'), /Unknown column/);
 });
 
-test('parseSummary: title, box status and set-tab check from B2:F7 in one read', () => {
+test('parseSummary: title, status, Done checkbox and set-tab check from B2:G7 in one read', () => {
   const summary = [
-    ['2017 Topps Star Wars: The Last Jedi', '', '', '', ''],
-    ['', '', '', '', ''],
-    ['Base Card Total', 'Category Count', 'Total Cards Pulled', 'Hits (Sketch / Auto)', 'Box Status'],
-    ['100', '10', '0', '0', 'Unopened'],
-    ['', '', '', '', ''],
-    ['Category / Set', 'Type', 'Pulls / Count', 'Parallel / Variant', 'Notes'],
+    ['2017 Topps Star Wars: The Last Jedi', '', '', '', '', ''],
+    ['', '', '', '', '', ''],
+    ['Base Card Total', 'Category Count', 'Total Cards Pulled', 'Hits (Sketch / Auto)', 'Box Status', 'Done'],
+    ['100', '10', '3', '0', 'In Progress / Opened', 'FALSE'],
+    ['', '', '', '', '', ''],
+    ['Category / Set', 'Type', 'Pulls / Count', 'Parallel / Variant', 'Notes', ''],
   ];
-  assert.deepEqual(parseSummary(summary), { title: '2017 Topps Star Wars: The Last Jedi', status: 'Unopened', isSetTab: true });
+  assert.deepEqual(parseSummary(summary), { title: '2017 Topps Star Wars: The Last Jedi', status: 'In Progress / Opened', done: false, isSetTab: true });
+  summary[3][5] = 'TRUE';
+  assert.equal(parseSummary(summary).done, true);
   summary[5][0] = 'Something else';
   assert.equal(parseSummary(summary).isSetTab, false);
+});
+
+test('status formula: reads the Done checkbox first, then pulls', () => {
+  assert.equal(STATUS_FORMULA, '=IF(G5, "Done", IF(D5>0, "In Progress / Opened", "Unopened"))');
+  assert.equal(usesDoneCheckbox(STATUS_FORMULA), true);
+  assert.equal(usesDoneCheckbox('=IF(D5>0, "In Progress / Opened", "Unopened")'), false);
+  assert.equal(usesDoneCheckbox(''), false);
 });

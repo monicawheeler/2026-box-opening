@@ -16,8 +16,6 @@
   /** Reference text the sheet keeps in Notes (e.g. "Base card total: 100"); not a pull note. */
   const REFERENCE_NOTE = /^base card total:/i;
 
-  const DONE_STATUS = /^(done|complete|completed|finished)$/i;
-
   const createPending = () => ({ queued: 0, inFlight: 0 });
 
   const displayCount = (serverCount, entry = createPending()) => serverCount + entry.queued + entry.inFlight;
@@ -47,8 +45,6 @@
   }
 
   const isRecent = (time, now, windowMs) => time !== undefined && now - time < windowMs;
-
-  const isDoneStatus = (status) => DONE_STATUS.test(String(status || '').trim());
 
   /**
    * Merge a polling refresh into local rows. The server wins, except:
@@ -109,7 +105,7 @@
   const boxTotal = (rows, pending = {}) => rows.reduce((sum, r) => sum + displayCount(r.count, pending[r.key]), 0);
 
   const api = {
-    BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus, isRecent, isDoneStatus,
+    BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus, isRecent,
     mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteLines, boxTotal,
   };
 

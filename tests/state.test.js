@@ -67,13 +67,6 @@ test('isRecent: true only within the window', () => {
   assert.equal(S.isRecent(undefined, 3500, 2000), false);
 });
 
-test('isDoneStatus: recognizes finished box statuses', () => {
-  assert.equal(S.isDoneStatus('Done'), true);
-  assert.equal(S.isDoneStatus(' complete '), true);
-  assert.equal(S.isDoneStatus('Opened'), false);
-  assert.equal(S.isDoneStatus(''), false);
-});
-
 const local = [
   { key: 'sketch cards', category: 'Sketch cards', type: 'Hit', count: 1, parallel: 'Local P', notes: 'typing…', isHit: true },
   { key: 'base set', category: 'Base Set', type: 'Base', count: 4, parallel: '', notes: '', isHit: false },

@@ -33,5 +33,5 @@ test('createApi: rejects when the server throws', async () => {
 
 test('createApi: exposes exactly the server calls', () => {
   const api = createApi(fakeRunner({}));
-  assert.deepEqual(Object.keys(api).sort(), ['appendNote', 'applyDelta', 'getBoxData', 'listBoxes', 'setBoxStatus']);
+  assert.deepEqual(Object.keys(api).sort(), ['appendNote', 'applyDelta', 'getBoxData', 'listBoxes', 'setBoxDone']);
 });

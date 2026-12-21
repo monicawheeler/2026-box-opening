@@ -11,7 +11,7 @@
 
   const makeBox = (title, baseTotal, categories) => ({
     title,
-    status: 'Unopened',
+    done: false,
     rows: ['Base Set', 'Sketch cards', 'Autographs', ...categories].map((category, i) => {
       const type = i === 0 ? 'Base' : i <= 2 ? 'Hit' : 'Insert';
       return {
@@ -34,15 +34,18 @@
     return row;
   };
 
+  // Mirrors the sheet's F5 formula: =IF(G5, "Done", IF(D5>0, "In Progress / Opened", "Unopened"))
+  const statusOf = (box) => (box.done ? 'Done' : box.rows.some((r) => r.count > 0) ? 'In Progress / Opened' : 'Unopened');
+
   const server = {
-    listBoxes: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title, status: boxes[name].status })),
+    listBoxes: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done })),
     getBoxData: (name) => ({
-      name, title: boxes[name].title, status: boxes[name].status,
-      statusOptions: ['Unopened', 'Opened', 'Done'], statusEditable: true, rows: copy(boxes[name].rows),
+      name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done,
+      doneReady: !/[?&]nosetup\b/.test(root.location.search), rows: copy(boxes[name].rows),
     }),
-    setBoxStatus: (name, status) => {
-      boxes[name].status = status;
-      return { status };
+    setBoxDone: (name, done) => {
+      boxes[name].done = Boolean(done);
+      return { done: boxes[name].done, status: statusOf(boxes[name]) };
     },
     applyDelta: (name, key, delta) => {
       const row = findRow(name, key);

@@ -26,16 +26,17 @@
     list: $('rows'),
     template: $('row-template'),
     statusBadge: $('box-status-badge'),
-    statusField: $('box-status'),
-    statusOptions: $('box-status-options'),
-    statusReadonly: $('box-status-readonly'),
+    doneSection: $('box-done'),
+    doneToggle: document.querySelector('.done-toggle'),
+    doneInput: $('box-done-input'),
+    doneHint: $('box-done-hint'),
   };
 
   const app = {
     box: null,
-    boxes: [],           // [{ name, title, status }] for the dropdown
-    meta: null,          // { status, statusOptions, statusEditable } for the open box
-    statusSaving: false,
+    boxes: [],           // [{ name, title, status, done }] for the dropdown
+    meta: null,          // { status, done, doneReady } for the open box
+    doneSaving: false,
     rows: [],
     rowParts: new Map(), // key → cached elements for that row
     openNotes: new Set(),
@@ -141,68 +142,53 @@
 
   // ---- box list and status ----
 
-  const boxLabel = (b) => b.name + (S.isDoneStatus(b.status) ? ' ✓' : '');
+  const boxLabel = (b) => b.name + (b.done ? ' ✓' : '');
+  const metaFrom = (data) => ({ status: data.status, done: data.done, doneReady: data.doneReady });
 
   function renderBoxList() {
     ui.select.replaceChildren(...app.boxes.map((b) => new Option(boxLabel(b), b.name)));
     if (app.box) ui.select.value = app.box;
   }
 
+  /** Status badge by the title, the Done toggle, and the ✓ in the dropdown. */
   function renderStatus() {
     const meta = app.meta;
-    ui.statusField.hidden = !meta;
+    ui.doneSection.hidden = !meta;
     ui.statusBadge.hidden = !meta || !meta.status;
     if (!meta) return;
 
     ui.statusBadge.textContent = meta.status;
-    ui.statusBadge.dataset.done = String(S.isDoneStatus(meta.status));
+    ui.statusBadge.dataset.done = String(meta.done);
+    ui.doneToggle.hidden = !meta.doneReady;
+    ui.doneHint.hidden = meta.doneReady;
+    ui.doneInput.checked = meta.done;
 
     const listed = app.boxes.find((b) => b.name === app.box);
-    if (listed && listed.status !== meta.status) {
-      listed.status = meta.status;
+    if (listed && (listed.done !== meta.done || listed.status !== meta.status)) {
+      Object.assign(listed, { done: meta.done, status: meta.status });
       renderBoxList();
     }
-
-    ui.statusOptions.hidden = !meta.statusEditable;
-    ui.statusReadonly.hidden = meta.statusEditable;
-    if (!meta.statusEditable) {
-      ui.statusReadonly.textContent = (meta.status || 'No status') + ' — set by a formula in the sheet.';
-      return;
-    }
-    const current = meta.status;
-    const existing = [...ui.statusOptions.querySelectorAll('input')].map((i) => i.value).join('|');
-    if (existing !== meta.statusOptions.join('|')) {
-      ui.statusOptions.replaceChildren(...meta.statusOptions.map((option) => {
-        const label = document.createElement('label');
-        const input = Object.assign(document.createElement('input'), { type: 'radio', name: 'box-status', value: option });
-        label.append(input, option);
-        return label;
-      }));
-    }
-    ui.statusOptions.querySelectorAll('input').forEach((input) => {
-      input.checked = input.value === current;
-    });
   }
 
-  function setBoxStatus(status) {
+  function setBoxDone(done) {
     const box = app.box;
-    const previous = app.meta.status;
-    app.meta.status = status;
-    app.statusSaving = true;
+    const previous = { ...app.meta };
+    app.meta.done = done;
+    app.doneSaving = true;
     renderStatus();
-    api.setBoxStatus(box, status)
+    api.setBoxDone(box, done)
       .then((res) => {
         if (box !== app.box) return;
-        app.meta.status = res.status;
+        Object.assign(app.meta, res);
         renderStatus();
       })
       .catch((err) => {
         if (box !== app.box) return;
-        app.meta.status = previous;
+        app.meta = previous;
         renderStatus();
-        setMessage('Couldn’t update box status: ' + errorText(err));
+        setMessage('Couldn’t update Done: ' + errorText(err));
       })
-      .finally(() => { app.statusSaving = false; });
+      .finally(() => { app.doneSaving = false; });
   }
 
   // ---- counts: tap → queue → batched send ----
@@ -333,7 +319,7 @@
       .then((data) => {
         if (app.box !== name) return;
         app.rows = data.rows;
-        app.meta = { status: data.status, statusOptions: data.statusOptions, statusEditable: data.statusEditable };
+        app.meta = metaFrom(data);
         ui.title.textContent = data.title;
         document.title = data.title + ' · Box Opening Logger';
         setMessage(data.rows.length ? '' : 'No rows found on this tab.');
@@ -360,8 +346,8 @@
         });
         if (app.rows.map((r) => r.key).join('|') === keysBefore) updateAll();
         else render();
-        if (app.meta && !app.statusSaving) {
-          app.meta = { status: data.status, statusOptions: data.statusOptions, statusEditable: data.statusEditable };
+        if (app.meta && !app.doneSaving) {
+          app.meta = metaFrom(data);
           renderStatus();
         }
       })
@@ -422,7 +408,7 @@
 
   ui.select.addEventListener('change', () => loadBox(ui.select.value));
 
-  ui.statusOptions.addEventListener('change', (event) => setBoxStatus(event.target.value));
+  ui.doneInput.addEventListener('change', () => setBoxDone(ui.doneInput.checked));
 
   ui.sync.addEventListener('click', () => {
     retryFailed();

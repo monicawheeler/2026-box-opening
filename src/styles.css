@@ -143,21 +143,21 @@ main { padding: 0 0.75rem calc(2rem + env(safe-area-inset-bottom)); }
   .note-lines { grid-column: 1 / -1; }
 }
 
-/* Box status: end of the list */
-.box-status { margin: 1.5rem 0 0; padding: 0; border: 0; }
-.box-status[hidden] { display: none; }
-.box-status legend { padding: 0; margin-bottom: 0.5rem; font-weight: 700; }
-.box-status-options { display: flex; gap: 0.5rem; }
-.box-status-options[hidden] { display: none; }
-.box-status-options label {
-  flex: 1; display: grid; place-items: center; min-height: var(--tap); padding: 0 0.5rem;
-  border: 2px solid var(--line); border-radius: var(--radius); font-weight: 700; cursor: pointer;
+/* Done toggle: end of the list */
+.box-done { margin: 1.5rem 0 0; }
+.box-done[hidden] { display: none; }
+.done-toggle {
+  display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+  min-height: var(--tap); padding: 0 1rem;
+  border: 2px solid var(--green-700); border-radius: var(--radius);
+  color: var(--green-700); font-weight: 700; cursor: pointer;
 }
-.box-status-options input { position: absolute; opacity: 0; pointer-events: none; }
-.box-status-options label:has(input:checked) { border-color: var(--green-700); background: var(--green-700); color: #fff; }
-.box-status-options label:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.box-status-readonly { margin: 0; color: var(--muted); }
-.box-status-readonly[hidden] { display: none; }
+.done-toggle[hidden] { display: none; }
+.done-toggle input { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: #fff; }
+.done-toggle:has(input:checked) { background: var(--green-700); color: #fff; }
+.done-toggle:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.box-done-hint { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.box-done-hint[hidden] { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .tap:active { transform: none; }
@@ -166,5 +166,5 @@ main { padding: 0 0.75rem calc(2rem + env(safe-area-inset-bottom)); }
 
 @media (forced-colors: active) {
   .tap, .row-badge, .note-toggle { border: 2px solid ButtonText; }
-  .box-status-options label:has(input:checked) { outline: 3px solid Highlight; }
+  .done-toggle:has(input:checked) { outline: 3px solid Highlight; }
 }

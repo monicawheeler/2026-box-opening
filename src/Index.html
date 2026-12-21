@@ -22,11 +22,13 @@
     <p id="app-message" class="app-message" role="status"></p>
     <ul id="rows" class="rows" aria-labelledby="box-title"></ul>
 
-    <fieldset id="box-status" class="box-status" hidden>
-      <legend>Box status</legend>
-      <div id="box-status-options" class="box-status-options"></div>
-      <p id="box-status-readonly" class="box-status-readonly" hidden></p>
-    </fieldset>
+    <section id="box-done" class="box-done" aria-label="Box status" hidden>
+      <label class="done-toggle">
+        <input type="checkbox" id="box-done-input">
+        <span>Mark this box as Done</span>
+      </label>
+      <p id="box-done-hint" class="box-done-hint" hidden>To mark boxes Done, run <code>setupDoneCheckbox</code> once in the Apps Script editor.</p>
+    </section>
   </main>
 
   <template id="row-template">

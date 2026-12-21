@@ -18,33 +18,60 @@ function listBoxes() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheets()
     .map((sheet) => ({ name: sheet.getName(), summary: summary_(sheet) }))
     .filter(({ summary }) => summary.isSetTab)
-    .map(({ name, summary }) => ({ name, title: summary.title || name, status: summary.status }));
+    .map(({ name, summary }) => ({ name, title: summary.title || name, status: summary.status, done: summary.done }));
 }
 
 function getBoxData(sheetName) {
   const sheet = sheet_(sheetName);
   const summary = summary_(sheet);
-  const statusCell = sheet.getRange(BoxSheet.STATUS_CELL);
   return {
     name: sheetName,
     title: summary.title || sheetName,
     status: summary.status,
-    statusOptions: statusOptions_(statusCell),
-    statusEditable: !statusCell.getFormula(),
+    done: summary.done,
+    doneReady: BoxSheet.usesDoneCheckbox(sheet.getRange(BoxSheet.STATUS_CELL).getFormula()),
     rows: readRows_(sheet),
   };
 }
 
-/** Set Box Status to one of the cell's own dropdown choices. Won't overwrite a formula. */
-function setBoxStatus(sheetName, status) {
+/** Tick or untick the tab's Done checkbox. Returns the recalculated Box Status. */
+function setBoxDone(sheetName, done) {
   return withLock_(() => {
-    const cell = sheet_(sheetName).getRange(BoxSheet.STATUS_CELL);
-    if (cell.getFormula()) throw new Error('Box Status is set by a formula in the sheet');
-    const match = statusOptions_(cell).find((option) => BoxSheet.toKey(option) === BoxSheet.toKey(status));
-    if (!match) throw new Error('Unknown status: ' + status);
-    cell.setValue(match);
-    return { status: match };
+    const sheet = sheet_(sheetName);
+    if (!BoxSheet.usesDoneCheckbox(sheet.getRange(BoxSheet.STATUS_CELL).getFormula())) {
+      throw new Error('This tab has no Done checkbox yet. Run setupDoneCheckbox in Apps Script.');
+    }
+    sheet.getRange(BoxSheet.DONE_CELL).setValue(Boolean(done));
+    SpreadsheetApp.flush(); // recalculate F5 before reading it back
+    const summary = summary_(sheet);
+    return { done: summary.done, status: summary.status };
   });
+}
+
+/**
+ * One-time setup: run from the Apps Script editor (choose it, click Run).
+ * On every set tab: "Done" label in G4, checkbox in G5 (formatted like F4:F5),
+ * and the Box Status formula in F5 pointed at the checkbox. Safe to re-run.
+ */
+function setupDoneCheckbox() {
+  const updated = [];
+  SpreadsheetApp.getActiveSpreadsheet().getSheets().forEach((sheet) => {
+    if (!summary_(sheet).isSetTab) return;
+    const status = sheet.getRange(BoxSheet.STATUS_CELL);
+    if (BoxSheet.usesDoneCheckbox(status.getFormula())) return;
+
+    const label = sheet.getRange(BoxSheet.DONE_LABEL_CELL);
+    const box = sheet.getRange(BoxSheet.DONE_CELL);
+    const copyFormat = (from, to) => from.copyTo(to, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
+    copyFormat(status.offset(-1, 0), label);
+    copyFormat(status, box);
+    label.setValue('Done');
+    box.insertCheckboxes();
+    status.setFormula(BoxSheet.STATUS_FORMULA);
+    updated.push(sheet.getName());
+  });
+  Logger.log(updated.length ? 'Added Done checkbox to: ' + updated.join(', ') : 'All set tabs already have a Done checkbox.');
+  return updated;
 }
 
 /** Add delta to a row's count; never below zero. Returns the new count. */
@@ -94,17 +121,6 @@ function sheet_(sheetName) {
 
 function summary_(sheet) {
   return BoxSheet.parseSummary(sheet.getRange(BoxSheet.SUMMARY_RANGE).getDisplayValues());
-}
-
-/** The status cell's dropdown choices (list or range), else the defaults. */
-function statusOptions_(cell) {
-  const rule = cell.getDataValidation();
-  const Criteria = SpreadsheetApp.DataValidationCriteria;
-  let options = [];
-  if (rule && rule.getCriteriaType() === Criteria.VALUE_IN_LIST) options = rule.getCriteriaValues()[0] || [];
-  if (rule && rule.getCriteriaType() === Criteria.VALUE_IN_RANGE) options = [].concat(...rule.getCriteriaValues()[0].getDisplayValues());
-  options = options.map(String).filter((o) => o.trim());
-  return options.length ? options : BoxSheet.DEFAULT_STATUSES.slice();
 }
 
 function readRows_(sheet) {
