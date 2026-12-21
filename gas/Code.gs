@@ -34,6 +34,14 @@ function getBoxData(sheetName) {
   };
 }
 
+/** Every set tab's title and rows, for the notes export. */
+function getAllBoxData() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheets()
+    .map((sheet) => ({ sheet, summary: summary_(sheet) }))
+    .filter(({ summary }) => summary.isSetTab)
+    .map(({ sheet, summary }) => ({ name: sheet.getName(), title: summary.title || sheet.getName(), rows: readRows_(sheet) }));
+}
+
 /** Tick or untick the tab's Done checkbox. Returns the recalculated Box Status. */
 function setBoxDone(sheetName, done) {
   return withLock_(() => {

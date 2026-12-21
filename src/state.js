@@ -89,24 +89,46 @@
     return e ? e + '\n' + a : a;
   }
 
-  /** Display lines for a row's notes: "Parallel — Note", placeholders dropped. */
-  function noteLines({ parallel, notes }) {
+  /** A row's notes as { parallel, note } pairs: placeholders emptied, sheet reference text skipped. */
+  function noteEntries({ parallel, notes }) {
     const ps = parallel ? parallel.split('\n') : [];
     const ns = notes ? notes.split('\n') : [];
-    const lines = [];
+    const entries = [];
     for (let i = 0; i < Math.max(ps.length, ns.length); i++) {
       if (REFERENCE_NOTE.test(ns[i] || '')) continue;
-      const parts = [ps[i], ns[i]].filter((s) => s && s !== BLANK);
-      if (parts.length) lines.push(parts.join(' — '));
+      const clean = (s) => (s && s !== BLANK ? s : '');
+      const entry = { parallel: clean(ps[i]), note: clean(ns[i]) };
+      if (entry.parallel || entry.note) entries.push(entry);
     }
-    return lines;
+    return entries;
+  }
+
+  /** Display lines: "Parallel — Note". */
+  const noteLines = (row) => noteEntries(row).map((e) => [e.parallel, e.note].filter(Boolean).join(' — '));
+
+  const CSV_HEADER = ['Box', 'Set', 'Category', 'Type', 'Parallel / Variant', 'Note'];
+
+  /** Quote when needed; prefix text a spreadsheet would run as a formula. */
+  function csvCell(value) {
+    let v = String(value == null ? '' : value);
+    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  }
+
+  /** Every note across boxes, one CSV line each. boxes: [{ name, title, rows }]. */
+  function buildNotesCsv(boxes) {
+    const lines = [CSV_HEADER];
+    boxes.forEach((box) => box.rows.forEach((row) => noteEntries(row).forEach((e) => {
+      lines.push([box.name, box.title, row.category, row.type, e.parallel, e.note]);
+    })));
+    return lines.map((cells) => cells.map(csvCell).join(',')).join('\r\n');
   }
 
   const boxTotal = (rows, pending = {}) => rows.reduce((sum, r) => sum + displayCount(r.count, pending[r.key]), 0);
 
   const api = {
     BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus, isRecent,
-    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteLines, boxTotal,
+    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, noteEntries, noteLines, buildNotesCsv, boxTotal,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

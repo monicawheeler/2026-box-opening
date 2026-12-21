@@ -166,6 +166,17 @@ main { padding: 0 0.75rem calc(2rem + env(safe-area-inset-bottom)); }
 .box-done-hint { margin: 0; color: var(--muted); font-size: 0.875rem; }
 .box-done-hint[hidden] { display: none; }
 
+/* Export */
+.export { margin: 1rem 0 0; text-align: center; }
+.export-button {
+  width: 100%; min-height: 2.75rem; padding: 0 1.25rem;
+  border: 1px solid var(--line); border-radius: var(--pill); background: var(--paper); font-weight: 600;
+}
+.export-button:active { background: var(--neutral); }
+.export-button[aria-busy="true"] { color: var(--muted); }
+.export-hint { margin: 0.375rem 0 0; font-size: 0.8125rem; color: var(--muted); }
+.export-hint[data-tone="error"] { color: var(--error); font-weight: 600; }
+
 @media (min-width: 40rem) {
   main { max-width: 40rem; margin-inline: auto; }
   .note-form { grid-template-columns: 1fr 1fr auto; align-items: end; }

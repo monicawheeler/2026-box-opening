@@ -29,6 +29,11 @@
       </label>
       <p id="box-done-hint" class="box-done-hint" hidden>To mark boxes Done, run <code>setupDoneCheckbox</code> once in the Apps Script editor.</p>
     </section>
+
+    <section class="export" aria-label="Export">
+      <button type="button" id="export-button" class="export-button">Export all notes (CSV)</button>
+      <p id="export-status" class="export-hint" aria-live="polite">Every note from all boxes, one line each.</p>
+    </section>
   </main>
 
   <template id="row-template">

@@ -43,6 +43,7 @@
       name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done,
       doneReady: !/[?&]nosetup\b/.test(root.location.search), rows: copy(boxes[name].rows),
     }),
+    getAllBoxData: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title, rows: copy(boxes[name].rows) })),
     setBoxDone: (name, done) => {
       boxes[name].done = Boolean(done);
       return { done: boxes[name].done, status: statusOf(boxes[name]) };

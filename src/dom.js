@@ -30,6 +30,8 @@
     doneToggle: document.querySelector('.done-toggle'),
     doneInput: $('box-done-input'),
     doneHint: $('box-done-hint'),
+    exportButton: $('export-button'),
+    exportStatus: $('export-status'),
   };
 
   const app = {
@@ -365,6 +367,44 @@
       });
   }
 
+  // ---- export ----
+
+  /** Local date for the file name, e.g. 2026-12-25. */
+  const today = () => new Date().toLocaleDateString('en-CA');
+
+  function downloadFile(filename, text, type) {
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + text], { type })); // BOM keeps "—" right in Excel
+    const link = Object.assign(document.createElement('a'), { href: url, download: filename });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function setExportStatus(text, tone = 'info') {
+    ui.exportStatus.textContent = text;
+    ui.exportStatus.dataset.tone = tone;
+  }
+
+  function exportNotes() {
+    if (ui.exportButton.getAttribute('aria-busy') === 'true') return;
+    ui.exportButton.setAttribute('aria-busy', 'true');
+    ui.exportButton.textContent = 'Exporting…';
+    api.getAllBoxData()
+      .then((boxes) => {
+        const csv = S.buildNotesCsv(boxes);
+        const count = csv.split('\r\n').length - 1;
+        if (!count) return setExportStatus('No notes to export yet.');
+        downloadFile('box-opening-notes-' + today() + '.csv', csv, 'text/csv;charset=utf-8');
+        setExportStatus('Exported ' + count + (count === 1 ? ' note.' : ' notes.'));
+      })
+      .catch((err) => setExportStatus('Couldn’t export: ' + errorText(err), 'error'))
+      .finally(() => {
+        ui.exportButton.removeAttribute('aria-busy');
+        ui.exportButton.textContent = 'Export all notes (CSV)';
+      });
+  }
+
   // ---- events ----
 
   ui.list.addEventListener('click', (event) => {
@@ -416,6 +456,8 @@
   ui.select.addEventListener('change', () => loadBox(ui.select.value));
 
   ui.doneInput.addEventListener('change', () => setBoxDone(ui.doneInput.checked));
+
+  ui.exportButton.addEventListener('click', exportNotes);
 
   ui.sync.addEventListener('click', () => {
     retryFailed();

@@ -145,3 +145,30 @@ test('boxTotal: sums displayed counts including pending taps', () => {
   const pending = { 'base set': { queued: 1, inFlight: 1 } };
   assert.equal(S.boxTotal(local, pending), 1 + 4 + 2);
 });
+
+test('noteEntries: paired entries with placeholders emptied and reference text skipped', () => {
+  assert.deepEqual(S.noteEntries({ parallel: '\nRed /5\n—', notes: 'Base card total: 100\nRey sketch\nHamill auto' }), [
+    { parallel: 'Red /5', note: 'Rey sketch' },
+    { parallel: '', note: 'Hamill auto' },
+  ]);
+});
+
+test('buildNotesCsv: one line per note across boxes, with a header', () => {
+  const boxes = [
+    { name: 'TLJ', title: '2017 Topps Star Wars: The Last Jedi', rows: [
+      { category: 'Sketch cards', type: 'Hit', parallel: 'Red /5\n—', notes: 'Rey, by "Kyle"\nLuke' },
+      { category: 'Base Set', type: 'Base', parallel: '', notes: 'Base card total: 100' },
+    ] },
+    { name: 'Journey', title: 'Journey', rows: [{ category: 'Autographs', type: 'Hit', parallel: '', notes: '=Hamill' }] },
+  ];
+  const lines = S.buildNotesCsv(boxes).split('\r\n');
+  assert.equal(lines[0], 'Box,Set,Category,Type,Parallel / Variant,Note');
+  assert.equal(lines[1], 'TLJ,2017 Topps Star Wars: The Last Jedi,Sketch cards,Hit,Red /5,"Rey, by ""Kyle"""');
+  assert.equal(lines[2], 'TLJ,2017 Topps Star Wars: The Last Jedi,Sketch cards,Hit,,Luke');
+  assert.equal(lines[3], "Journey,Journey,Autographs,Hit,,'=Hamill", 'formula-looking text is neutralized');
+  assert.equal(lines.length, 4, 'reference notes are not exported');
+});
+
+test('buildNotesCsv: header only when there are no notes', () => {
+  assert.equal(S.buildNotesCsv([{ name: 'A', title: 'A', rows: [] }]), 'Box,Set,Category,Type,Parallel / Variant,Note');
+});
