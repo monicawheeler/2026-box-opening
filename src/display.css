@@ -1,69 +1,130 @@
-/* Read-only display, laid out for a 16:9 screen recording. Sizes scale with the
-   window so 1280×720 and 1920×1080 frame the same way. */
-html, body { height: 100%; }
-body { overflow: hidden; }
+/* Read-only display. Mobile-first: small and narrow windows scroll, and a
+   window that's wide and tall enough (a laptop or TV recording) gets the
+   fixed 16:9 board where everything fits on one screen. */
 
 .stage {
-  height: 100vh; display: grid; grid-template-rows: auto 1fr; gap: 2vw;
-  padding: 2.5vw 3vw;
+  min-height: 100vh;
+  display: grid; align-content: start; gap: clamp(1rem, 2.5vw, 2rem);
+  padding: clamp(1rem, 3vw, 3rem);
 }
 
-.eyebrow { margin: 0; font-size: max(0.75rem, 0.95vw); font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
-
-/* Header */
-.d-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 3vw; padding-bottom: 1.5vw; border-bottom: 1px solid var(--line); }
-.d-base { margin-left: 0.8vw; padding: 0.15vw 0.7vw; border-radius: var(--pill); background: var(--neutral); color: var(--ink); font-weight: 500; letter-spacing: 0; }
+.eyebrow {
+  margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem;
+  font-size: clamp(0.75rem, 0.7rem + 0.25vw, 0.95rem); font-weight: 600; letter-spacing: 0.04em; color: var(--muted);
+}
+.d-base { padding: 0.125rem 0.625rem; border-radius: var(--pill); background: var(--neutral); color: var(--ink); font-weight: 500; letter-spacing: 0; }
 .d-base[hidden] { display: none; }
-.d-title { margin: 0.3vw 0 0; font-size: max(1.5rem, 2.6vw); font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
-.d-stats { display: flex; gap: 2.5vw; margin: 0; }
-.stat { display: grid; justify-items: end; gap: 0.2vw; }
-.stat dt { font-size: max(0.75rem, 0.95vw); font-weight: 600; color: var(--muted); }
-.stat dd { margin: 0; font-size: max(1.75rem, 3.2vw); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* Header: title, then stats; side by side once there's room */
+.d-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem clamp(1rem, 3vw, 3rem);
+  padding-bottom: clamp(0.75rem, 1.5vw, 1.5rem); border-bottom: 1px solid var(--line);
+}
+.d-heading { flex: 1 1 18rem; min-width: 0; }
+.d-title {
+  margin: 0.25rem 0 0; font-size: clamp(1.5rem, 1rem + 2.2vw, 3.25rem); font-weight: 700; line-height: 1.1;
+  letter-spacing: -0.01em; overflow-wrap: anywhere;
+}
+.d-stats { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem clamp(1.25rem, 2.5vw, 2.5rem); margin: 0; }
+.stat { display: grid; gap: 0.25rem; }
+.stat dt { font-size: clamp(0.75rem, 0.7rem + 0.25vw, 0.95rem); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.stat dd { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3.75rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .stat-hits dd { color: var(--gold-ink); }
 .d-status {
-  display: inline-block; padding: 0.35vw 1vw; border-radius: var(--pill);
-  background: var(--neutral); font-size: max(0.875rem, 1.2vw); font-weight: 600; line-height: 1.2; vertical-align: middle;
+  display: inline-block; padding: 0.3em 0.8em; border-radius: var(--pill);
+  background: var(--neutral); font-size: clamp(0.875rem, 0.8rem + 0.4vw, 1.25rem); font-weight: 600; line-height: 1.2; white-space: nowrap;
 }
 .d-status[data-done="true"] { background: var(--pine); color: #fff; }
 
-/* Main: tiles + feed */
-.d-main { display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); gap: 2vw; min-height: 0; }
+/* Main: tiles, then the feed underneath */
+.d-main { display: grid; gap: clamp(1rem, 2vw, 2rem); min-height: 0; }
 
 .tiles {
-  list-style: none; margin: 0; padding: 0; min-height: 0;
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 1vw;
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr)); gap: clamp(0.5rem, 1vw, 1rem);
 }
 .tile {
-  position: relative; display: grid; grid-template-rows: auto 1fr; align-items: end;
-  padding: 1.1vw 1.2vw; border-radius: 1.2vw; background: var(--paper); border: 1px solid var(--line);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr;
+  grid-template-areas: "name name" "count tag";
+  column-gap: 0.5rem; min-height: clamp(7rem, 16vw, 11rem);
+  padding: clamp(0.75rem, 1.2vw, 1.25rem); border-radius: clamp(0.75rem, 1.2vw, 1.25rem);
+  background: var(--paper); border: 1px solid var(--line);
   transition: background-color 1.2s ease-out, border-color 1.2s ease-out;
 }
-.tile-name { font-size: max(0.875rem, 1.15vw); font-weight: 500; line-height: 1.2; padding-right: 3.5vw; }
+.tile-name {
+  grid-area: name; font-size: clamp(0.9375rem, 0.85rem + 0.35vw, 1.25rem); font-weight: 500; line-height: 1.2;
+  overflow-wrap: break-word;
+}
 .tile-tag {
-  position: absolute; top: 1vw; right: 1vw; padding: 0.15vw 0.6vw; border-radius: var(--pill);
-  background: var(--gold-bg); color: var(--gold-ink); font-size: max(0.6875rem, 0.85vw); font-weight: 600;
+  grid-area: tag; align-self: end; margin-bottom: 0.25em; padding: 0.125rem 0.5rem; border-radius: var(--pill);
+  background: var(--gold-bg); color: var(--gold-ink); font-size: 0.75rem; font-weight: 600; line-height: 1.3;
 }
 .tile-tag[hidden] { display: none; }
-.tile-count { justify-self: start; font-size: max(2rem, 3.6vw); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.tile-count {
+  grid-area: count; align-self: end; justify-self: start; margin-top: 0.5rem;
+  font-size: clamp(2.25rem, 1.5rem + 3vw, 4.5rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
 .tile.is-zero .tile-count { color: #8a8477; } /* muted, still 3.7:1 */
 .tile.is-up { background: var(--pine-soft); border-color: var(--pine); transition: none; }
 
-.feed { display: grid; grid-template-rows: auto 1fr; gap: 1vw; min-height: 0; padding: 1.4vw; border-radius: 1.2vw; background: var(--paper); border: 1px solid var(--line); }
-.feed-list { list-style: none; margin: 0; padding: 0; overflow: hidden; display: grid; align-content: start; gap: 0.8vw; }
-.feed-item { display: grid; gap: 0.2vw; padding: 0.9vw 1vw; border-radius: 0.9vw; background: var(--cream); transition: background-color 2s ease-out; }
+.feed {
+  display: grid; grid-template-rows: auto 1fr; gap: 0.75rem; min-height: 0;
+  padding: clamp(1rem, 1.5vw, 1.5rem); border-radius: clamp(0.75rem, 1.2vw, 1.25rem);
+  background: var(--paper); border: 1px solid var(--line);
+}
+.feed-list { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; gap: 0.625rem; }
+.feed-item { display: grid; gap: 0.125rem; padding: 0.75rem 0.875rem; border-radius: 0.875rem; background: var(--cream); transition: background-color 2s ease-out; }
 .feed-item.is-new { background: var(--gold-bg); transition: none; }
-.feed-cat { font-size: max(0.75rem, 0.9vw); font-weight: 600; color: var(--muted); }
+.feed-cat { font-size: clamp(0.75rem, 0.7rem + 0.25vw, 0.9rem); font-weight: 600; color: var(--muted); }
 .feed-item.is-hit .feed-cat { color: var(--gold-ink); }
-.feed-text { font-size: max(1rem, 1.35vw); font-weight: 500; line-height: 1.25; }
-.feed-empty { margin: 0; color: var(--muted); font-size: max(0.875rem, 1.1vw); }
+.feed-text { font-size: clamp(1rem, 0.9rem + 0.45vw, 1.375rem); font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.feed-empty { margin: 0; color: var(--muted); font-size: clamp(0.875rem, 0.8rem + 0.3vw, 1.1rem); }
 .feed-empty[hidden] { display: none; }
 
-.d-message { position: fixed; bottom: 1vw; left: 3vw; margin: 0; font-size: 0.875rem; color: var(--error); }
+.d-message { margin: 0; font-size: 0.875rem; color: var(--error); }
 .d-message:empty { display: none; }
+
+/* Medium widths: feed beside the tiles once both have room */
+@media (min-width: 56rem) {
+  .d-main { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); align-items: start; }
+  .feed { position: sticky; top: 1rem; }
+}
+
+/* Large and tall enough to record: fixed full-screen board, no scrolling.
+   Sizes follow the smaller of width and height, so a short window shrinks
+   evenly instead of cropping. */
+@media (min-width: 64rem) and (min-height: 36rem) {
+  :root { --u: min(1vw, 1.778vh); }
+  body { overflow: hidden; }
+  .stage { height: 100vh; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.5) calc(var(--u) * 3); }
+  .d-head { flex-wrap: nowrap; padding-bottom: calc(var(--u) * 1.5); }
+  .d-title { font-size: max(1.75rem, calc(var(--u) * 2.6)); }
+  .eyebrow, .stat dt { font-size: max(0.8125rem, calc(var(--u) * 0.95)); }
+  .stat dd { font-size: max(2rem, calc(var(--u) * 3.2)); }
+  .d-status { font-size: max(0.9375rem, calc(var(--u) * 1.2)); }
+
+  .d-main { grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr); align-items: stretch; gap: calc(var(--u) * 2); }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: var(--u); min-height: 0; }
+  .tile { min-height: 0; padding: calc(var(--u) * 1.1) calc(var(--u) * 1.2); border-radius: calc(var(--u) * 1.2); }
+  .tile-name { font-size: max(0.9375rem, calc(var(--u) * 1.15)); }
+  .tile-tag { font-size: max(0.75rem, calc(var(--u) * 0.85)); }
+  .tile-count { font-size: max(2.25rem, calc(var(--u) * 3.6)); }
+
+  .feed { position: static; padding: calc(var(--u) * 1.4); border-radius: calc(var(--u) * 1.2); }
+  .feed-list { overflow: hidden; gap: calc(var(--u) * 0.8); }
+  .feed-item { padding: calc(var(--u) * 0.9) var(--u); border-radius: calc(var(--u) * 0.9); }
+  .feed-cat { font-size: max(0.8125rem, calc(var(--u) * 0.9)); }
+  .feed-text { font-size: max(1.0625rem, calc(var(--u) * 1.35)); }
+  .d-message { position: fixed; bottom: var(--u); left: calc(var(--u) * 3); }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .tile.is-up .tile-count { animation: bump 0.35s ease-out; }
   .feed-item.is-new { animation: slide-in 0.4s ease-out; }
   @keyframes bump { 40% { transform: scale(1.15); } 100% { transform: scale(1); } }
-  @keyframes slide-in { from { opacity: 0; transform: translateY(-0.6vw); } to { opacity: 1; transform: none; } }
+  @keyframes slide-in { from { opacity: 0; transform: translateY(-0.5rem); } to { opacity: 1; transform: none; } }
+}
+
+@media (forced-colors: active) {
+  .tile, .feed, .feed-item, .tile-tag, .d-status, .d-base { border: 1px solid CanvasText; }
 }

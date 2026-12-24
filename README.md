@@ -269,7 +269,7 @@ Each set tab:
 - **No layout shift while tapping.** Sync status sits under the count in fixed-height space, so rows never move under a thumb.
 - **Notes that don't get lost.** Save, Enter, or tapping away all save; Cancel and Esc discard. A failed save puts the text back in the inputs.
 - **Visual design.** Cream, pine and gold with pill-shaped controls. Pine is the only strong color and is reserved for +1 and primary actions.
-- **Display built for screen recording.** A 16:9 layout that scales with the window, tiles that flash when a count rises, and a feed of new notes. Nothing on it can change the sheet.
+- **Display built for screen recording, responsive everywhere else.** On a large, tall-enough window it's a fixed 16:9 board that scales evenly with the window; on phones, tablets and short windows it becomes a scrolling layout with fewer columns. Tiles flash when a count rises, and a feed shows new notes. Nothing on it can change the sheet.
 
 ### Smaller calls
 
