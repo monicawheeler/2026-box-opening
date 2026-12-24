@@ -63,7 +63,11 @@ test('parseSummary: title, status, Done checkbox and set-tab check from B2:G7 in
     ['', '', '', '', '', ''],
     ['Category / Set', 'Type', 'Pulls / Count', 'Parallel / Variant', 'Notes', ''],
   ];
-  assert.deepEqual(parseSummary(summary), { title: '2017 Topps Star Wars: The Last Jedi', status: 'In Progress / Opened', done: false, baseTotal: 100, isSetTab: true });
+  assert.deepEqual(parseSummary(summary), { title: '2017 Topps Star Wars: The Last Jedi', status: 'In Progress / Opened', done: false, baseTotal: 100, skipRecap: false, isSetTab: true });
+  summary[3][6] = 'TRUE';
+  assert.equal(parseSummary(summary).skipRecap, true, 'Skip recap checkbox in H5');
+  summary[3][6] = 'FALSE';
+  assert.equal(parseSummary(summary).skipRecap, false);
   summary[3][0] = '';
   assert.equal(parseSummary(summary).baseTotal, null, 'blank base total');
   summary[3][0] = '100';

@@ -25,6 +25,8 @@
 .r-message { margin: 0; color: var(--muted); }
 .r-message[data-tone="error"] { color: var(--error); font-weight: 600; }
 .r-message:empty { display: none; }
+.r-skipped { margin: calc(clamp(1.25rem, 3vw, 2.25rem) * -0.5) 0 0; font-size: 0.875rem; color: var(--muted); }
+.r-skipped[hidden] { display: none; }
 
 /* Headline stats */
 .r-stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: clamp(0.5rem, 1vw, 1rem); }

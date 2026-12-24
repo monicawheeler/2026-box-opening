@@ -51,8 +51,9 @@
     getDisplayData: (pinned) => server.getBoxData([pinned, currentBox].find((n) => n && boxes[n]) || Object.keys(boxes)[0]),
     getAllBoxData: () => Object.keys(boxes).map((name) => ({
       name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done,
-      baseTotal: boxes[name].baseTotal, rows: copy(boxes[name].rows),
+      baseTotal: boxes[name].baseTotal, skipRecap: Boolean(boxes[name].skipRecap), rows: copy(boxes[name].rows),
     })),
+    setSkipRecap: (name, skip) => { boxes[name].skipRecap = skip; return { name, skip }; }, // dev-only: stands in for ticking H5
     setBoxDone: (name, done) => {
       boxes[name].done = Boolean(done);
       return { done: boxes[name].done, status: statusOf(boxes[name]) };

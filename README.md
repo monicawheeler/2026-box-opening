@@ -24,7 +24,7 @@ It held up in a real dry run: two near-simultaneous taps on the same row both co
 | **Hosting** | Apps Script HTML Service: no separate host, no CORS |
 | **Concurrency** | Incremental deltas plus `LockService` on the server |
 | **Sync** | Optimistic UI, batched sends, polling |
-| **Tests** | 48 unit and contract tests on Node's built-in runner (`node --test`), no dependencies |
+| **Tests** | 49 unit and contract tests on Node's built-in runner (`node --test`), no dependencies |
 | **Deploy** | `clasp`, with a build step that inlines CSS and JS |
 
 ## Getting started
@@ -237,7 +237,7 @@ Each set tab:
 | Cell(s) | Contents |
 |---|---|
 | B2 | Set title |
-| B4:G5 | Summary: Base Card Total (B5), totals, Box Status (F5), Done checkbox (G5) |
+| B4:H5 | Summary: Base Card Total (B5), totals, Box Status (F5), Done checkbox (G5), optional Skip recap checkbox (H5) |
 | B7:F7 | Header: `Category / Set · Type · Pulls / Count · Parallel / Variant · Notes` |
 | B8 … | One row per category, until a `Total Pulls` row or a blank row |
 
@@ -291,6 +291,8 @@ A read-only page built from one read of every set tab, with all the math in `bui
 | Hits gallery | Autographs, then sketches, then other Hits, then numbered parallels from any row; sheet order within each group |
 | Top inserts | The 5 non-Base, non-Hit categories with the most pulls, summed by name across boxes |
 | Box by box | Opened boxes only (a count above 0 or marked Done), with pulls, Hits and status |
+
+To leave a box out of the recap, put a checkbox in that tab's H5 (label H4 "Skip recap" if you like) and tick it. A blank H5 means included. Skipped boxes drop out of every number and list, and the recap names them under the stats.
 
 A numbered parallel is one whose Parallel / Variant has a slash and a number, like "Red /5" or "1/1". Unnumbered parallels like "Gold" aren't counted.
 

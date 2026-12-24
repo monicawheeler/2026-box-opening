@@ -155,8 +155,9 @@
   const isOpened = (box) => Boolean(box.done) || box.rows.some((r) => Number(r.count) > 0);
   const hitCount = (rows) => rows.filter((r) => r.isHit).reduce((n, r) => n + Number(r.count), 0);
 
-  /** Everything the recap page shows. boxes: [{ name, title, status, done, rows }]. */
-  function buildRecap(boxes) {
+  /** Everything the recap page shows. boxes: [{ name, title, status, done, skipRecap, rows }]. Boxes marked Skip recap are left out and listed. */
+  function buildRecap(allBoxes) {
+    const boxes = allBoxes.filter((b) => !b.skipRecap);
     const opened = boxes.filter(isOpened);
     const notes = boxes.flatMap((box) => pulledNotes(box.rows).map((e) => ({ ...e, box: box.name, boxTitle: box.title })));
 
@@ -178,6 +179,7 @@
     const topInserts = [...inserts.values()].sort((a, b) => b.count - a.count).slice(0, 5);
 
     return {
+      skipped: allBoxes.filter((b) => b.skipRecap).map((b) => b.name),
       boxesTotal: boxes.length,
       boxesOpened: opened.length,
       boxesDone: boxes.filter((b) => b.done).length,

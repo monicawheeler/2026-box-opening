@@ -20,6 +20,7 @@
     pulls: $('r-pulls'),
     hits: $('r-hits'),
     numbered: $('r-numbered'),
+    skipped: $('r-skipped'),
     gallery: $('r-gallery'),
     galleryEmpty: $('r-gallery-empty'),
     inserts: $('r-inserts'),
@@ -49,6 +50,8 @@
     ui.pulls.textContent = r.totalPulls;
     ui.hits.textContent = r.hits;
     ui.numbered.textContent = r.numbered;
+    ui.skipped.hidden = r.skipped.length === 0;
+    ui.skipped.textContent = 'Not included: ' + r.skipped.join(', ') + ' (Skip recap is ticked on ' + (r.skipped.length === 1 ? 'that tab' : 'those tabs') + ').';
   }
 
   function hitCard(entry) {

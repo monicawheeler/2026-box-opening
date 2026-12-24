@@ -71,6 +71,7 @@ function getAllBoxData() {
       status: summary.status,
       done: summary.done,
       baseTotal: summary.baseTotal,
+      skipRecap: summary.skipRecap,
       rows: readRows_(sheet),
     }));
 }

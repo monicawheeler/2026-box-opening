@@ -71,3 +71,18 @@ test('buildRecap: empty day', () => {
   const r = S.buildRecap([{ name: 'A', title: 'A', status: 'Unopened', done: false, rows: [row('Autographs', 'Hit', 0)] }]);
   assert.deepEqual([r.boxesOpened, r.totalPulls, r.gallery.length, r.topInserts.length, r.boxList.length], [0, 0, 0, 0, 0]);
 });
+
+test('buildRecap: boxes marked Skip recap are left out of everything and listed', () => {
+  const skipped = boxes.map((b) => (b.name === 'Journey' ? { ...b, skipRecap: true } : b));
+  const r = S.buildRecap(skipped);
+  assert.deepEqual(r.skipped, ['Journey']);
+  assert.equal(r.boxesTotal, 2);
+  assert.equal(r.boxesOpened, 1);
+  assert.equal(r.totalPulls, 2 + 1 + 5 + 3);
+  assert.equal(r.hits, 3);
+  assert.equal(r.numbered, 3, 'Blue /25 from Journey is gone');
+  assert.ok(!r.gallery.some((e) => e.box === 'Journey'));
+  assert.deepEqual(r.topInserts.map((i) => [i.category, i.count]), [['Resist!', 5], ['Blueprints', 3]]);
+  assert.deepEqual(r.boxList.map((b) => b.name), ['TLJ']);
+  assert.deepEqual(S.buildRecap(boxes).skipped, [], 'nothing skipped by default');
+});
