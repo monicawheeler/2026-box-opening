@@ -3,13 +3,13 @@
  * Builds dist/ for clasp:
  *   Code.gs, appsscript.json      ← gas/
  *   state.js, sheet.js            ← src/ (server copies of the pure helpers)
- *   Index.html, Display.html      ← src/ pages with CSS and JS inlined;
+ *   Index, Display, Recap .html   ← src/ pages with CSS and JS inlined;
  *                                   <script data-dev> tags (the local mock) dropped
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PAGES = ['Index.html', 'Display.html'];
+const PAGES = ['Index.html', 'Display.html', 'Recap.html'];
 const root = path.join(__dirname, '..');
 const src = (f) => path.join(root, 'src', f);
 const dist = path.join(root, 'dist');

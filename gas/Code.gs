@@ -9,11 +9,16 @@ const MAX_DELTA = 50;
 
 const CURRENT_BOX_KEY = 'currentBox';
 
-/** The logger by default; ?view=display serves the read-only display. */
+/** Pages by ?view=; anything else serves the logger. */
+const VIEWS = {
+  display: { file: 'Display', title: 'Box Opening Display' },
+  recap: { file: 'Recap', title: 'Box Opening Recap' },
+};
+
 function doGet(e) {
-  const display = e && e.parameter && e.parameter.view === 'display';
-  return HtmlService.createHtmlOutputFromFile(display ? 'Display' : 'Index')
-    .setTitle(display ? 'Box Opening Display' : 'Box Opening Logger')
+  const view = VIEWS[e && e.parameter && e.parameter.view] || { file: 'Index', title: 'Box Opening Logger' };
+  return HtmlService.createHtmlOutputFromFile(view.file)
+    .setTitle(view.title)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
 
@@ -55,12 +60,19 @@ function getBoxData(sheetName) {
   };
 }
 
-/** Every set tab's title and rows, for the notes export. */
+/** Every set tab with its summary and rows, for the notes export and the recap. */
 function getAllBoxData() {
   return SpreadsheetApp.getActiveSpreadsheet().getSheets()
     .map((sheet) => ({ sheet, summary: summary_(sheet) }))
     .filter(({ summary }) => summary.isSetTab)
-    .map(({ sheet, summary }) => ({ name: sheet.getName(), title: summary.title || sheet.getName(), rows: readRows_(sheet) }));
+    .map(({ sheet, summary }) => ({
+      name: sheet.getName(),
+      title: summary.title || sheet.getName(),
+      status: summary.status,
+      done: summary.done,
+      baseTotal: summary.baseTotal,
+      rows: readRows_(sheet),
+    }));
 }
 
 /** Tick or untick the tab's Done checkbox. Returns the recalculated Box Status. */

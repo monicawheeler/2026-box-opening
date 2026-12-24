@@ -1,0 +1,78 @@
+/* End-of-day recap: mobile-first, one column on phones, two columns of
+   detail on wider screens. Shares the palette in tokens.css. */
+
+.recap {
+  display: grid; gap: clamp(1.25rem, 3vw, 2.25rem);
+  max-width: 72rem; margin: 0 auto; padding: clamp(1rem, 3vw, 3rem);
+}
+
+.eyebrow { margin: 0; font-size: 0.875rem; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); }
+
+.r-head {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem;
+  padding-bottom: clamp(0.75rem, 1.5vw, 1.25rem); border-bottom: 1px solid var(--line);
+}
+.r-title { margin: 0.25rem 0 0; font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3rem); font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+.r-refresh { display: flex; align-items: center; gap: 0.75rem; }
+.refresh-button {
+  min-height: 2.75rem; padding: 0 1.125rem; border: 1px solid var(--line); border-radius: var(--pill);
+  background: var(--paper); font: inherit; font-weight: 600; color: inherit; cursor: pointer;
+}
+.refresh-button:active { background: var(--neutral); }
+.refresh-button[aria-busy="true"] { color: var(--muted); }
+.r-updated { margin: 0; font-size: 0.8125rem; color: var(--muted); }
+
+.r-message { margin: 0; color: var(--muted); }
+.r-message[data-tone="error"] { color: var(--error); font-weight: 600; }
+.r-message:empty { display: none; }
+
+/* Headline stats */
+.r-stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: clamp(0.5rem, 1vw, 1rem); }
+.r-stat { display: grid; gap: 0.25rem; padding: clamp(0.875rem, 1.5vw, 1.25rem); border-radius: 1rem; background: var(--paper); border: 1px solid var(--line); }
+.r-stat dt { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.r-stat dd { margin: 0; font-size: clamp(2rem, 1.5rem + 2vw, 3rem); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.r-stat-gold dd { color: var(--gold-ink); }
+.r-of { font-size: 0.5em; color: var(--muted); font-weight: 600; }
+
+.r-h2 { margin: 0 0 0.75rem; font-size: 1.125rem; font-weight: 700; }
+.r-empty { margin: 0; color: var(--muted); }
+.r-empty[hidden] { display: none; }
+
+/* Hits gallery, grouped by kind */
+.r-gallery { display: grid; gap: 1.25rem; }
+.r-group h3 { margin: 0 0 0.5rem; font-size: 0.9375rem; font-weight: 600; color: var(--muted); }
+.r-group ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.625rem; }
+.hit-card { display: grid; gap: 0.25rem; padding: 0.875rem 1rem; border-radius: 1rem; background: var(--paper); border: 1px solid var(--line); }
+.hit-label { font-size: 0.8125rem; font-weight: 600; color: var(--gold-ink); }
+.hit-note { font-size: 1.125rem; font-weight: 500; line-height: 1.25; overflow-wrap: break-word; }
+.hit-box { font-size: 0.8125rem; color: var(--muted); }
+
+/* Details: top inserts + box list */
+.r-columns { display: grid; gap: clamp(1rem, 2vw, 1.5rem); }
+.r-card { min-width: 0; padding: clamp(1rem, 1.5vw, 1.5rem); border-radius: 1rem; background: var(--paper); border: 1px solid var(--line); }
+
+.r-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.r-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; align-items: center; }
+.r-bar-name { font-weight: 500; overflow-wrap: break-word; }
+.r-bar-count { font-weight: 700; font-variant-numeric: tabular-nums; }
+.r-bar-track { display: block; grid-column: 1 / -1; height: 0.5rem; border-radius: var(--pill); background: var(--line-soft); overflow: hidden; }
+.r-bar-fill { display: block; height: 100%; border-radius: var(--pill); background: var(--pine); }
+
+.r-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.r-table th { padding: 0 0 0.5rem; text-align: left; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.r-table td { padding: 0.625rem 0; border-top: 1px solid var(--line-soft); vertical-align: middle; }
+.r-table td + td, .r-table th + th { padding-left: 0.75rem; }
+.r-table .num { text-align: right; }
+.r-table .hits { color: var(--gold-ink); font-weight: 600; }
+.r-box-name { font-weight: 500; overflow-wrap: break-word; }
+.r-pill { display: inline-block; padding: 0.125rem 0.625rem; border-radius: var(--pill); background: var(--neutral); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.r-pill[data-done="true"] { background: var(--pine); color: #fff; }
+
+@media (min-width: 56rem) {
+  .r-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; }
+}
+
+@media (forced-colors: active) {
+  .r-bar-fill { background: CanvasText; }
+  .r-pill, .hit-card, .r-stat, .r-card { border: 1px solid CanvasText; }
+}

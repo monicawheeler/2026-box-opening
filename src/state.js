@@ -137,6 +137,59 @@
     });
   }
 
+  // ---- end-of-day recap ----
+
+  /** A serially numbered parallel: a slash followed by a number, like "Red /5" or "1/1". */
+  const isNumberedParallel = (text) => /\/\s*\d+/.test(String(text || ''));
+
+  /** Gallery order: autographs, sketches, other Hits, then numbered parallels from any row. */
+  const KIND_ORDER = ['auto', 'sketch', 'hit', 'numbered'];
+
+  function recapKind(entry) {
+    if (entry.isHit && /auto/i.test(entry.category)) return 'auto';
+    if (entry.isHit && /sketch/i.test(entry.category)) return 'sketch';
+    if (entry.isHit) return 'hit';
+    return isNumberedParallel(entry.parallel) ? 'numbered' : null;
+  }
+
+  const isOpened = (box) => Boolean(box.done) || box.rows.some((r) => Number(r.count) > 0);
+  const hitCount = (rows) => rows.filter((r) => r.isHit).reduce((n, r) => n + Number(r.count), 0);
+
+  /** Everything the recap page shows. boxes: [{ name, title, status, done, rows }]. */
+  function buildRecap(boxes) {
+    const opened = boxes.filter(isOpened);
+    const notes = boxes.flatMap((box) => pulledNotes(box.rows).map((e) => ({ ...e, box: box.name, boxTitle: box.title })));
+
+    const gallery = notes
+      .map((e) => ({ ...e, kind: recapKind(e) }))
+      .filter((e) => e.kind)
+      .map((e, i) => ({ e, i }))
+      .sort((a, b) => KIND_ORDER.indexOf(a.e.kind) - KIND_ORDER.indexOf(b.e.kind) || a.i - b.i)
+      .map(({ e }) => e);
+
+    const inserts = new Map();
+    boxes.forEach((box) => box.rows.forEach((r) => {
+      if (r.isHit || isBaseRow(r) || !(Number(r.count) > 0)) return;
+      const key = String(r.category).trim().toLowerCase();
+      const item = inserts.get(key) || { category: String(r.category).trim(), count: 0 };
+      item.count += Number(r.count);
+      inserts.set(key, item);
+    }));
+    const topInserts = [...inserts.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+
+    return {
+      boxesTotal: boxes.length,
+      boxesOpened: opened.length,
+      boxesDone: boxes.filter((b) => b.done).length,
+      totalPulls: boxes.reduce((n, b) => n + boxTotal(b.rows), 0),
+      hits: boxes.reduce((n, b) => n + hitCount(b.rows), 0),
+      numbered: notes.filter((e) => isNumberedParallel(e.parallel)).length,
+      gallery,
+      topInserts,
+      boxList: opened.map((b) => ({ name: b.name, title: b.title, pulls: boxTotal(b.rows), hits: hitCount(b.rows), status: b.status, done: Boolean(b.done) })),
+    };
+  }
+
   const CSV_HEADER = ['Box', 'Set', 'Category', 'Type', 'Count', 'Parallel / Variant', 'Note'];
 
   /** Quote when needed; prefix text a spreadsheet would run as a formula. */
@@ -167,7 +220,7 @@
 
   const api = {
     BLANK, createPending, displayCount, tap, takeBatch, confirmBatch, failBatch, syncStatus, isRecent,
-    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, appendNotePair, noteEntries, noteLines, pulledNotes, addedNotes, buildNotesCsv, isBaseRow, logOrder, boxTotal,
+    mergeRefresh, shouldAutoOpenNote, buildNoteEntry, noteInputs, appendLine, appendNotePair, noteEntries, noteLines, pulledNotes, addedNotes, buildNotesCsv, isBaseRow, logOrder, boxTotal, isNumberedParallel, buildRecap,
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

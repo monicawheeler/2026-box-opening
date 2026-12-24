@@ -49,7 +49,10 @@
     }),
     setCurrentBox: (name) => { currentBox = name; return { name }; },
     getDisplayData: (pinned) => server.getBoxData([pinned, currentBox].find((n) => n && boxes[n]) || Object.keys(boxes)[0]),
-    getAllBoxData: () => Object.keys(boxes).map((name) => ({ name, title: boxes[name].title, rows: copy(boxes[name].rows) })),
+    getAllBoxData: () => Object.keys(boxes).map((name) => ({
+      name, title: boxes[name].title, status: statusOf(boxes[name]), done: boxes[name].done,
+      baseTotal: boxes[name].baseTotal, rows: copy(boxes[name].rows),
+    })),
     setBoxDone: (name, done) => {
       boxes[name].done = Boolean(done);
       return { done: boxes[name].done, status: statusOf(boxes[name]) };

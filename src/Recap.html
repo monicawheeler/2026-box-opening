@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Box Opening Recap</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="recap.css">
+</head>
+<body>
+  <main class="recap">
+    <header class="r-head">
+      <div>
+        <p class="eyebrow">End of day</p>
+        <h1 class="r-title">Box opening recap</h1>
+      </div>
+      <div class="r-refresh">
+        <button type="button" id="r-refresh" class="refresh-button">Refresh</button>
+        <p id="r-updated" class="r-updated" aria-live="polite"></p>
+      </div>
+    </header>
+
+    <p id="r-message" class="r-message" role="status">Loading…</p>
+
+    <dl class="r-stats">
+      <div class="r-stat"><dt>Boxes done</dt><dd><span id="r-done">0</span><span class="r-of"> / <span id="r-total-boxes">0</span></span></dd></div>
+      <div class="r-stat"><dt>Total pulls</dt><dd id="r-pulls">0</dd></div>
+      <div class="r-stat r-stat-gold"><dt>Hits</dt><dd id="r-hits">0</dd></div>
+      <div class="r-stat"><dt>Numbered parallels</dt><dd id="r-numbered">0</dd></div>
+    </dl>
+
+    <section class="r-section" aria-labelledby="hits-title">
+      <h2 id="hits-title" class="r-h2">Hits</h2>
+      <div id="r-gallery" class="r-gallery"></div>
+      <p id="r-gallery-empty" class="r-empty" hidden>No hits or numbered parallels logged yet.</p>
+    </section>
+
+    <div class="r-columns">
+      <section class="r-card" aria-labelledby="inserts-title">
+        <h2 id="inserts-title" class="r-h2">Top inserts</h2>
+        <ol id="r-inserts" class="r-bars"></ol>
+        <p id="r-inserts-empty" class="r-empty" hidden>No inserts counted yet.</p>
+      </section>
+
+      <section class="r-card" aria-labelledby="boxes-title">
+        <h2 id="boxes-title" class="r-h2">Box by box</h2>
+        <table id="r-boxes" class="r-table">
+          <thead><tr><th scope="col">Box</th><th scope="col" class="num">Pulls</th><th scope="col" class="num">Hits</th><th scope="col">Status</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p id="r-boxes-empty" class="r-empty" hidden>No boxes opened yet.</p>
+      </section>
+    </div>
+  </main>
+
+  <template id="hit-template">
+    <li class="hit-card">
+      <span class="hit-label"></span>
+      <span class="hit-note"></span>
+      <span class="hit-box"></span>
+    </li>
+  </template>
+
+  <script src="mock.js" data-dev></script>
+  <script src="state.js"></script>
+  <script src="api.js"></script>
+  <script src="recap.js"></script>
+</body>
+</html>

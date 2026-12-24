@@ -24,7 +24,7 @@ It held up in a real dry run: two near-simultaneous taps on the same row both co
 | **Hosting** | Apps Script HTML Service: no separate host, no CORS |
 | **Concurrency** | Incremental deltas plus `LockService` on the server |
 | **Sync** | Optimistic UI, batched sends, polling |
-| **Tests** | 42 unit and contract tests on Node's built-in runner (`node --test`), no dependencies |
+| **Tests** | 48 unit and contract tests on Node's built-in runner (`node --test`), no dependencies |
 | **Deploy** | `clasp`, with a build step that inlines CSS and JS |
 
 ## Getting started
@@ -68,6 +68,7 @@ Open `src/Display.html` directly to see the display page with the same fake serv
 - **Display:** the same URL plus `?view=display`. It follows whichever box a phone opened last; add `&box=<tab name>` to pin one.
 - **Done:** "Mark this box as Done" at the bottom of each box.
 - **Export:** "Export all notes (CSV)" at the bottom of each box downloads every pulled entry that has notes.
+- **Recap:** the same URL plus `?view=recap`. End-of-day totals across every box, a Hits gallery, top inserts and a box-by-box list. Tap Refresh to re-read the sheet.
 
 ## Architecture
 
@@ -132,12 +133,15 @@ src/
   api.js         Promise wrapper around google.script.run
   dom.js         logger UI
   display.js     read-only display UI
+  recap.js       end-of-day recap UI
   mock.js        fake server for local dev (left out of the build)
   Index.html     logger markup (row and drawer <template>s)
   Display.html   display markup
+  Recap.html     recap markup
   tokens.css     palette and base styles shared by both pages
   styles.css     logger styles
   display.css    display styles
+  recap.css      recap styles
 gas/
   Code.gs        Apps Script web app
   appsscript.json
@@ -145,7 +149,7 @@ scripts/
   build.js       inlines CSS/JS into each page and writes dist/ for clasp
   deploy.js      redeploys the same deployment ID
 tests/
-  state.test.js  sheet.test.js  api.test.js  contract.test.js
+  state.test.js  sheet.test.js  api.test.js  recap.test.js  contract.test.js
 ```
 
 ## Key flows
@@ -220,7 +224,7 @@ All calls go through `google.script.run`, wrapped as Promises in `api.js`. Funct
 | `applyDelta` | `sheetName, key, delta` | `{ key, count }` | Locked. Integer, non-zero, at most ±50. Never below 0 |
 | `appendNote` | `sheetName, key, parallel, note` | `{ key, parallel, notes }` | Locked. Appends; never overwrites |
 | `setBoxDone` | `sheetName, done` | `{ done, status }` | Locked. Ticks G5, returns the recalculated status |
-| `getAllBoxData` | | `[{ name, title, rows }]` | For the CSV export |
+| `getAllBoxData` | | `[{ name, title, status, done, baseTotal, rows }]` | For the CSV export and the recap |
 | `setCurrentBox` | `sheetName` | `{ name }` | Stored in Script Properties for the display |
 | `getDisplayData` | `pinnedBox?` | same as `getBoxData`, or `null` | Pinned box, else current box, else first tab |
 
@@ -277,6 +281,19 @@ Each set tab:
 - **Export only what was pulled.** One CSV line per note, for rows with a count above 0, with formula-looking text neutralized so it can't run when opened in a spreadsheet.
 - **A logged base parallel is a counted Base card.** Tap +1 on Base, then add the note. No special cases.
 
+## End-of-day recap
+
+A read-only page built from one read of every set tab, with all the math in `buildRecap` in `state.js`:
+
+| Section | What it shows |
+|---|---|
+| Headline stats | Boxes done out of total, total pulls (Base left out), Hits, numbered parallels |
+| Hits gallery | Autographs, then sketches, then other Hits, then numbered parallels from any row; sheet order within each group |
+| Top inserts | The 5 non-Base, non-Hit categories with the most pulls, summed by name across boxes |
+| Box by box | Opened boxes only (a count above 0 or marked Done), with pulls, Hits and status |
+
+A numbered parallel is one whose Parallel / Variant has a slash and a number, like "Red /5" or "1/1". Unnumbered parallels like "Gold" aren't counted.
+
 ## Testing
 
 - **Unit tests** cover the pure modules: tap math and the no-negatives rule, batching, confirm and retry, the polling merge, note pairing, CSV escaping, sheet parsing and totals.
@@ -289,5 +306,4 @@ Each set tab:
 
 - **Keep the screen awake** during an opening with the Screen Wake Lock API.
 - **Commit the browser tests** as an optional dev-only Playwright suite.
-- **An end-of-day recap page** across all 15 boxes.
 - **Timestamps on notes,** so the display feed can be ordered by when things were pulled, not by sheet order on first load.

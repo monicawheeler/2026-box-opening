@@ -24,8 +24,8 @@ test('every BoxSheet / BoxState member Code.gs uses is exported', () => {
   }
 });
 
-test('Code.gs serves both pages', () => {
-  for (const page of ['Index', 'Display']) {
+test('Code.gs serves every page', () => {
+  for (const page of ['Index', 'Display', 'Recap']) {
     assert.ok(code.includes(`'${page}'`), `doGet does not serve ${page}`);
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'src', page + '.html')), `src/${page}.html is missing`);
   }
