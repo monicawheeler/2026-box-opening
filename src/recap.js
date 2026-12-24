@@ -51,7 +51,7 @@
     ui.hits.textContent = r.hits;
     ui.numbered.textContent = r.numbered;
     ui.skipped.hidden = r.skipped.length === 0;
-    ui.skipped.textContent = 'Not included: ' + r.skipped.join(', ') + ' (Skip recap is ticked on ' + (r.skipped.length === 1 ? 'that tab' : 'those tabs') + ').';
+    ui.skipped.textContent = 'Not included: ' + r.skipped.join(', ');
   }
 
   function hitCard(entry) {

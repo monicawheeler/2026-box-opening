@@ -292,7 +292,7 @@ A read-only page built from one read of every set tab, with all the math in `bui
 | Top inserts | The 5 non-Base, non-Hit categories with the most pulls, summed by name across boxes |
 | Box by box | Opened boxes only (a count above 0 or marked Done), with pulls, Hits and status |
 
-To leave a box out of the recap, put a checkbox in that tab's H5 (label H4 "Skip recap" if you like) and tick it. A blank H5 means included. Skipped boxes drop out of every number and list, and the recap names them under the stats.
+To leave a box out of the recap, put a checkbox in that tab's H5 (label H4 "Skip recap" if you like) and tick it. A blank H5 means included. Skipped boxes drop out of every number and list, and the recap lists them under the stats as "Not included".
 
 A numbered parallel is one whose Parallel / Variant has a slash and a number, like "Red /5" or "1/1". Unnumbered parallels like "Gold" aren't counted.
 
