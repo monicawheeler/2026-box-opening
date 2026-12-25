@@ -1,18 +1,23 @@
-# 2026 Box Opening Logger
+# Box Opening Logger
 
 A mobile-first web app for logging trading card pulls during a live box opening, with two people tapping at the same time on separate phones and every count landing in a Google Sheet.
 
 ## The brief
 
-For Christmas 2026, John and I opened 15 boxes of trading cards. We already had a Google Sheet with one tab per set, listing every insert and hit category with a column for counts and notes. Filling that in by hand during an opening is slow and error-prone, so the goal was a tool that:
+Opening a stack of boxes produces a lot of information worth keeping: how many of each insert came out, which hits were pulled, and the print run and card name of each card logged. That record serves two purposes:
+
+- **Personal review:** what each box actually produced, compared across sets and from one opening to the next.
+- **Business listings:** an inventory of pulls, with print runs and card names, ready to turn into product listings.
+
+The record already lives in a Google Sheet with one tab per set, listing every insert and hit category with columns for counts and details. Filling that in by hand during an opening is slow and error-prone, so the goal was a tool that:
 
 - **Logs a pull in one tap.** Each category gets a running count for the box, not a pack-by-pack log.
-- **Captures the details of big pulls.** Sketches, autographs and numbered parallels get a parallel/variant and a note (artist, subject, signer).
+- **Captures the details of every pull.** Any category can take a print run (e.g., /50) and a card name (e.g., Luke and Leia); on Hit rows, +1 opens that form right away.
 - **Works for two people at once.** Two phones tapping at nearly the same moment must never overwrite each other.
-- **Keeps the sheet as the source of truth.** No second database; the spreadsheet we already had stays the record.
-- **Ships in five days.** The app had to be built, tested and on our phones before Christmas morning.
+- **Keeps the sheet as the source of truth.** No second database; the spreadsheet stays the record.
+- **Can be reused.** New boxes are just new tabs in the same layout, so the same app works for every future opening.
 
-It held up in a real dry run: two near-simultaneous taps on the same row both counted.
+It was first built for a 15-box opening and held up in real use: two near-simultaneous taps on the same row both counted.
 
 ## At a glance
 
@@ -77,8 +82,8 @@ Everything runs inside Google: the pages are served by Apps Script, call the ser
 ```mermaid
 flowchart LR
   subgraph Clients["Browsers"]
-    P1["Phone: logger<br/>(Monica)"]
-    P2["Phone: logger<br/>(John)"]
+    P1["Phone 1: logger"]
+    P2["Phone 2: logger"]
     D["Laptop: display<br/>?view=display"]
   end
 
@@ -160,8 +165,8 @@ The count changes on screen immediately. Taps are grouped for 400 ms, then sent 
 
 ```mermaid
 sequenceDiagram
-  participant U as Monica's phone
-  participant J as John's phone
+  participant U as Phone 1
+  participant J as Phone 2
   participant G as Code.gs
   participant L as LockService
   participant S as Sheet
@@ -175,7 +180,7 @@ sequenceDiagram
   G->>S: read row by name, write count + 2
   G->>L: release
   G-->>U: { count: 2 }
-  G->>L: waitLock (John's call was waiting)
+  G->>L: waitLock (Phone 2's call was waiting)
   G->>S: read row by name, write count + 1
   G->>L: release
   G-->>J: { count: 3 }
@@ -230,7 +235,7 @@ All calls go through `google.script.run`, wrapped as Promises in `api.js`. Funct
 
 ## The sheet as the database
 
-The spreadsheet already existed and was where we wanted the record to live, so it is the database. Every assumption about its layout is in one file, `src/sheet.js`.
+The spreadsheet already existed and is where the record should live, so it is the database. Every assumption about its layout is in one file, `src/sheet.js`.
 
 Each set tab:
 
@@ -247,7 +252,7 @@ Each set tab:
 - **Base:** the row whose Type is `Base`. Base cards aren't counted one by one, so Base is left out of totals and hidden on the display.
 - **Box Status:** a formula, so it updates itself:
   `=IF(G5, "Done", IF(D5>0, "In Progress / Opened", "Unopened"))`
-- **Notes:** Parallel and Notes are paired line by line. A blank side is stored as `—`, and the shorter column is padded so lines always pair up. That matters on Base, whose Notes cell starts with reference text ("Base card total: 100") that the app skips.
+- **Notes:** the note form's **Print Run** field saves to the Parallel / Variant column and **Card Name** saves to Notes. The two columns are paired line by line. A blank side is stored as `—`, and the shorter column is padded so lines always pair up. That matters on Base, whose Notes cell starts with reference text ("Base card total: 100") that the app skips.
 
 ## Decisions and trade-offs
 
@@ -271,9 +276,10 @@ Each set tab:
 - **Vanilla, semantic HTML.** Rows are cloned from `<template>`s; the note drawer is a real `<form>`; Done is a real checkbox. No build-time framework, so the deployed page is one self-contained HTML file.
 - **Accessibility from the start.** Accessible names that start with the visible label ("+1 Sketch cards"), one live region per tap instead of several, focus returned to the Note button when a drawer closes, 44 px minimum targets, reduced-motion support, forced-colors support, and all text at WCAG AA contrast or better.
 - **No layout shift while tapping.** Sync status sits under the count in fixed-height space, so rows never move under a thumb.
+- **Fields named for inventory.** The note form asks for Print Run and Card Name on every row, with examples as placeholders, so entries are ready to use in listings.
 - **Notes that don't get lost.** Save, Enter, or tapping away all save; Cancel and Esc discard. A failed save puts the text back in the inputs.
 - **Visual design.** Cream, pine and gold with pill-shaped controls. Pine is the only strong color and is reserved for +1 and primary actions.
-- **Display built for screen recording, responsive everywhere else.** On a large, tall-enough window it's a fixed 16:9 board that scales evenly with the window; on phones, tablets and short windows it becomes a scrolling layout with fewer columns. Tiles flash when a count rises, and a feed shows new notes. Nothing on it can change the sheet.
+- **Display built for screen recording, responsive everywhere else.** On a large, tall-enough window it's a fixed 16:9 board that scales evenly with the window; on phones, tablets and short windows it becomes a scrolling layout with fewer columns. Tiles flash when a count rises, and a feed shows every pulled note, newest on top. When the feed outgrows its box it switches to a slim one-line view, then scrolls; a short script measures this, since container queries can't detect content overflow. Nothing on it can change the sheet.
 
 ### Smaller calls
 
@@ -294,7 +300,7 @@ A read-only page built from one read of every set tab, with all the math in `bui
 
 To leave a box out of the recap, put a checkbox in that tab's H5 (label H4 "Skip recap" if you like) and tick it. A blank H5 means included. Skipped boxes drop out of every number and list, and the recap lists them under the stats as "Not included".
 
-A numbered parallel is one whose Parallel / Variant has a slash and a number, like "Red /5" or "1/1". Unnumbered parallels like "Gold" aren't counted.
+A numbered parallel is one whose Print Run (the Parallel / Variant column) has a slash and a number, like "/50", "Red /5" or "1/1". Unnumbered entries like "Gold" aren't counted.
 
 ## Testing
 
@@ -304,7 +310,7 @@ A numbered parallel is one whose Parallel / Variant has a slash and a number, li
 
 `npm run push` runs the tests first, so a failing test stops a deploy.
 
-## What I'd do next
+## What's next
 
 - **Keep the screen awake** during an opening with the Screen Wake Lock API.
 - **Commit the browser tests** as an optional dev-only Playwright suite.
