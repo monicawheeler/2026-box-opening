@@ -10,7 +10,6 @@
   const api = window.BoxApi;
 
   const POLL_MS = 4000;
-  const FEED_LIMIT = 8;
   const HIGHLIGHT_MS = 2500;
 
   const $ = (id) => document.getElementById(id);
@@ -22,6 +21,8 @@
     status: $('d-status'),
     tiles: $('d-tiles'),
     feed: $('d-feed'),
+    feedBox: document.querySelector('.feed'),
+    feedCount: $('d-feed-count'),
     empty: $('d-empty'),
     message: $('d-message'),
     tileTemplate: $('tile-template'),
@@ -96,12 +97,29 @@
     return li;
   }
 
+  const overflows = (el) => el.scrollHeight > el.clientHeight + 1;
+
+  /**
+   * Fit the feed to its box: normal view if it fits, else the slim view, else
+   * scroll. Container queries can't see content overflow, so this measures.
+   * Both measurements happen before the browser paints, so there's no flicker.
+   */
+  function fitFeed() {
+    ui.feedBox.classList.remove('is-compact');
+    if (overflows(ui.feed)) ui.feedBox.classList.add('is-compact');
+    const scrolls = overflows(ui.feed);
+    ui.feed.tabIndex = scrolls ? 0 : -1; // keyboard users can scroll it when needed
+  }
+
   /** newEntries: added since the last poll; they go on top and get highlighted. */
   function renderFeed(newEntries) {
-    const items = view.feed.slice(0, FEED_LIMIT).map(buildFeedItem);
+    const items = view.feed.map(buildFeedItem);
     ui.feed.replaceChildren(...items);
     items.slice(0, newEntries.length).forEach((li) => flash(li, 'is-new'));
     ui.empty.hidden = view.feed.length > 0;
+    ui.feedCount.textContent = view.feed.length ? '(' + view.feed.length + ')' : '';
+    fitFeed();
+    if (newEntries.length) ui.feed.scrollTop = 0; // newest are on top
   }
 
   // ---- data ----
@@ -138,5 +156,6 @@
       .finally(() => setTimeout(() => poll(pinnedBox), POLL_MS));
   }
 
+  new ResizeObserver(fitFeed).observe(ui.feedBox);
   readParams().then((params) => poll(params.box));
 })();
